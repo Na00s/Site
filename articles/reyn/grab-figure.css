@@ -1,0 +1,219 @@
+.reyn-grabs {
+  --rg-accent: #8a4926;
+  --rg-tint: #f1e6d9;
+  container-type: inline-size;
+  margin: 2rem 0;
+  padding: clamp(0.75rem, 3vw, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--sans);
+}
+
+[data-theme="dark"] .reyn-grabs {
+  --rg-accent: #f0b58c;
+  --rg-tint: #322a2e;
+}
+
+.reyn-grabs h3 {
+  margin: 0 0 1rem;
+  font: 500 clamp(1.35rem, 3vw, 1.75rem)/1.16 var(--serif);
+}
+
+.reyn-grabs fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.reyn-grabs .rg-hidden,
+.reyn-grabs .rg-control {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.reyn-grabs label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.65rem;
+  margin: 0 0.15rem 0.25rem 0;
+  border: 1px solid var(--line);
+  border-radius: 0.3rem;
+  font: 500 0.86rem/1.2 var(--sans);
+  cursor: pointer;
+}
+
+.reyn-grabs .rg-control:checked + label {
+  color: var(--rg-accent);
+  border-color: var(--rg-accent);
+  background: var(--rg-tint);
+}
+
+.reyn-grabs .rg-control:focus-visible + label {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.reyn-grabs #rg-land:checked ~ .rg-avoid,
+.reyn-grabs #rg-avoid:checked ~ .rg-land {
+  display: none;
+}
+
+.reyn-grabs table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin: 0;
+  font: 400 0.86rem/1.35 var(--sans);
+}
+
+.reyn-grabs .rg-value {
+  width: 5.25rem;
+}
+
+.reyn-grabs caption {
+  padding: 1.15rem 0 0.85rem;
+  color: var(--ink);
+  font: 500 1rem/1.35 var(--sans);
+  text-align: left;
+}
+
+.reyn-grabs th,
+.reyn-grabs td {
+  padding: 0.65rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+  text-align: right;
+}
+
+.reyn-grabs th:first-child {
+  text-align: left;
+}
+
+.reyn-grabs thead th {
+  padding-top: 0.25rem;
+  color: var(--muted);
+  font: 500 0.72rem/1.3 var(--sans);
+}
+
+.reyn-grabs tbody th {
+  font-weight: 400;
+}
+
+.reyn-grabs td,
+.reyn-grabs .rg-axis {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.reyn-grabs td:last-child {
+  color: var(--rg-accent);
+}
+
+.reyn-grabs .rg-stage {
+  display: grid;
+  grid-template-columns: minmax(6rem, 9.4rem) minmax(2.5rem, 1fr);
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reyn-grabs .rg-axis {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0.25rem;
+}
+
+.reyn-grabs .rg-track {
+  position: relative;
+  display: block;
+  height: 2px;
+  margin: 0.3rem 0.45rem;
+  background: var(--line);
+}
+
+.reyn-grabs .rg-track::before {
+  position: absolute;
+  inset-block: 0;
+  left: min(var(--rg-free), var(--rg-command));
+  right: calc(100% - max(var(--rg-free), var(--rg-command)));
+  background: var(--rg-accent);
+  content: "";
+}
+
+.reyn-grabs .rg-track i,
+.reyn-grabs .rg-track b,
+.reyn-grabs .rg-swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 1.5px solid var(--muted);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.reyn-grabs .rg-track i,
+.reyn-grabs .rg-track b {
+  position: absolute;
+  top: 50%;
+  left: var(--rg-free);
+  transform: translate(-50%, -50%);
+}
+
+.reyn-grabs .rg-swatch {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-inline-end: 0.2rem;
+  vertical-align: 0.025rem;
+}
+
+.reyn-grabs b.rg-swatch,
+.reyn-grabs .rg-track b {
+  left: var(--rg-command);
+  border-color: var(--rg-accent);
+  background: var(--rg-accent);
+}
+
+.reyn-grabs figcaption {
+  margin: 0.95rem 0 0;
+  color: var(--muted);
+  font: 400 0.8rem/1.5 var(--sans);
+  text-align: left;
+}
+
+.reyn-grabs figcaption a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+@container (max-width: 30rem) {
+  .reyn-grabs .rg-stage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+  .reyn-grabs .rg-value {
+    width: min(21%, 4.25rem);
+  }
+  .reyn-grabs thead th:not(:first-child) {
+    padding-inline-start: 0.3rem;
+  }
+}
+
+@media print {
+  .reyn-grabs #rg-land:checked ~ .rg-avoid,
+  .reyn-grabs #rg-avoid:checked ~ .rg-land {
+    display: block;
+  }
+  .reyn-grabs label {
+    display: none;
+  }
+}

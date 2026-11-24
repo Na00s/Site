@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Teaching Reyn to follow instructions in Melee · Ali Janati</title>
+  <meta name="description" content="How we taught Fox to land a grab on command, what happened when he found a safer way to use Fire Fox, and why doubles is still hard.">
+  <link rel="canonical" href="https://alijanati.com/articles/reyn/">
+  <meta name="author" content="Ali Janati">
+  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060b1d" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://alijanati.com/articles/reyn/">
+  <meta property="og:title" content="Teaching Reyn to follow instructions in Melee">
+  <meta property="og:description" content="How we taught Fox to land a grab on command, what happened when he found a safer way to use Fire Fox, and why doubles is still hard.">
+  <meta property="og:image" content="https://alijanati.com/articles/reyn/media/gamecube.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1333">
+  <meta property="og:image:alt" content="A black-and-white photograph of a Nintendo GameCube, with its four controller ports facing the camera.">
+  <link rel="icon" href="/favicon.ico?v=fuji-icon-1" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/assets/images/favicon.svg?v=fuji-icon-1" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/images/apple-touch-icon.png?v=fuji-icon-1" sizes="180x180">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("reference-theme");
+        if (!t) t = "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preload" href="/assets/serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css?v=navy-dark-2">
+  <link rel="stylesheet" href="/article.css?v=article-scenes-1">
+  <link rel="stylesheet" href="/navigation.css?v=landscape-4">
+  <link rel="stylesheet" href="/articles/reyn/reyn.css">
+  <link rel="stylesheet" href="/articles/reyn/grab-figure.css">
+  <link rel="preload" as="image" href="/articles/reyn/media/gamecube.jpg">
+</head>
+<body class="article-page" >
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-head" id="top">
+    <div class="wrap bar">
+      <a class="wordmark" href="/">Ali Janati<span class="dot">.</span></a>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="/#papers">Papers</a>
+        <a href="/#articles">Articles</a>
+        <a href="/#open-source">Open source</a>
+        <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Light / dark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2v14a7 7 0 0 1 0-14z" fill="currentColor"/></svg>
+        </button>
+      </nav>
+      <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="site-nav" data-preview-ui><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h7"/></svg></button>
+    </div>
+  </header>
+
+  <nav class="side-toc" aria-label="Contents" inert>
+    <a href="#grabs"><span>Counting the grabs</span></a>
+    <a href="#fire-fox"><span>A hit can cost Fox a life</span></a>
+    <a href="#language"><span>What happens when you ask Peach for a turnip?</span></a>
+    <a href="#doubles"><span>Playing beside another Fox</span></a>
+    <a href="#release-title"><span>The released models</span></a>
+  </nav>
+
+  <main id="main" class="article-main">
+    <header class="cover reyn-hero" aria-labelledby="cover-title">
+      <!-- Tides luminance curve, blended with the photograph to retain surface detail. -->
+      <svg class="reyn-filter-defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+          <filter id="reyn-film-tone" color-interpolation-filters="sRGB">
+            <feComponentTransfer>
+              <feFuncR type="table" tableValues="0.232 0.251 0.280 0.315 0.351 0.386 0.417 0.443 0.461 0.482 0.552 0.666 0.778 0.852 0.897 0.925 0.942"/>
+              <feFuncG type="table" tableValues="0.326 0.347 0.379 0.419 0.460 0.500 0.536 0.564 0.583 0.600 0.635 0.688 0.736 0.772 0.815 0.861 0.889"/>
+              <feFuncB type="table" tableValues="0.458 0.480 0.519 0.564 0.612 0.658 0.700 0.732 0.753 0.765 0.765 0.762 0.751 0.740 0.756 0.796 0.825"/>
+            </feComponentTransfer>
+          </filter>
+        </defs>
+      </svg>
+      <div class="reyn-photo-field" style="filter: url(#reyn-film-tone)">
+        <img class="reyn-cover-photo" src="media/gamecube.jpg" width="2000" height="1333" fetchpriority="high" alt="A Nintendo GameCube on a wooden table, with four controller ports facing the camera.">
+      </div>
+      <div class="reyn-cover-words">
+        <p class="reyn-byline"><a href="/#articles">Articles</a> <time datetime="2026-11">November 2026</time></p>
+        <h1 id="cover-title">Teaching Reyn to follow instructions in Melee</h1>
+        <p class="reyn-cover-links"><span>Ali Janati</span><a href="https://www.frisson-labs.com/reyn">Frisson Labs post</a><a href="https://huggingface.co/collections/frisson-labs/reyn">Model collection</a></p>
+      </div>
+    </header>
+    <article class="article-body wrap reyn-article" aria-labelledby="cover-title">
+      <p>When we first asked Fox to grab his opponent in <em>Super Smash Bros. Melee</em>, he started reaching more often. Few of those grabs connected. The odd thing was that Faynt, the model we’d started with, could already land a grab in an ordinary match.</p>
+
+      <p>We built Reyn at Frisson Labs so you could tell Faynt how you wanted it to play, even halfway through a game. Faynt had learned all 26 characters from human replays. Getting it to do something on request gave us a new problem. If you tell Fox to grab and the other player is halfway across the stage, what should Fox do on the very next frame? <a href="/articles/faynt/">How we trained Faynt</a>.</p>
+
+      <h2 id="grabs">Counting the grabs</h2>
+      <p>A Melee replay records where the players were and what they did with their controllers. We added the missing instructions ourselves. We wrote rules to find stretches of play where a player attempted a grab, went for a platform, or used a particular move. We paired each example with a matching phrase and trained Reyn to predict the player’s next input from the phrase and the game so far.</p>
+      <p>That’s how we got a Fox who grabbed at thin air. During reinforcement learning we could be more particular about what counted. We let Fox play out the exchange and rewarded him when he caught the opponent. Now there was something to gain by getting within reach before attempting the grab.</p>
+      <p>Here’s how the released model plays on Final Destination against a level-9 CPU playing Fox. Left to his own devices, our Fox landed about five grabs a minute. With the grab command active, he landed about 35. You can also ask him to avoid getting grabbed. For that one we counted the other Fox’s catches, which fell from 2.36 to 0.45 per minute. We measured both requests in 22-second windows.</p>
+
+      <figure class="reyn-grabs" aria-labelledby="rg-title">
+        <h3 id="rg-title">Who lands the grab?</h3>
+        <fieldset>
+          <legend class="rg-hidden">Choose a command to compare grab rates</legend>
+          <input class="rg-control" type="radio" name="rg-mode" id="rg-land" aria-controls="rg-land-panel" checked>
+          <label for="rg-land">Land a grab</label>
+          <input class="rg-control" type="radio" name="rg-mode" id="rg-avoid" aria-controls="rg-avoid-panel">
+          <label for="rg-avoid">Avoid a grab</label>
+          <div class="rg-panel rg-land" id="rg-land-panel">
+            <table>
+              <caption>Grabs Reyn landed on the opponent per minute</caption>
+              <colgroup><col><col class="rg-value"><col class="rg-value"></colgroup>
+              <thead>
+                <tr>
+                  <th scope="col"><span class="rg-stage"><span>Stage</span><span class="rg-axis" aria-hidden="true"><span>0</span><span>20</span><span>40</span></span></span></th>
+                  <th scope="col"><i class="rg-swatch" aria-hidden="true"></i>No command</th>
+                  <th scope="col"><b class="rg-swatch" aria-hidden="true"></b>With command</th>
+                </tr>
+              </thead>
+              <tbody>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Final Destination</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 12.984%; --rg-command: 88.352%"><i></i><b></b></span>
+                </span></th>
+                <td>5.19</td><td>35.34</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Battlefield</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 4.547%; --rg-command: 44.735%"><i></i><b></b></span>
+                </span></th>
+                <td>1.82</td><td>17.89</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Dream Land</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 4.969%; --rg-command: 49.184%"><i></i><b></b></span>
+                </span></th>
+                <td>1.99</td><td>19.67</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Yoshi’s Story</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 5.172%; --rg-command: 68.230%"><i></i><b></b></span>
+                </span></th>
+                <td>2.07</td><td>27.29</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Fountain of Dreams</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 4.797%; --rg-command: 47.694%"><i></i><b></b></span>
+                </span></th>
+                <td>1.92</td><td>19.08</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Pokémon Stadium (frozen)</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 6.203%; --rg-command: 42.848%"><i></i><b></b></span>
+                </span></th>
+                <td>2.48</td><td>17.14</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="rg-panel rg-avoid" id="rg-avoid-panel">
+            <table>
+              <caption>Grabs the opponent landed on Reyn per minute</caption>
+              <colgroup><col><col class="rg-value"><col class="rg-value"></colgroup>
+              <thead>
+                <tr>
+                  <th scope="col"><span class="rg-stage"><span>Stage</span><span class="rg-axis" aria-hidden="true"><span>0</span><span>1.5</span><span>3</span></span></span></th>
+                  <th scope="col"><i class="rg-swatch" aria-hidden="true"></i>No command</th>
+                  <th scope="col"><b class="rg-swatch" aria-hidden="true"></b>With command</th>
+                </tr>
+              </thead>
+              <tbody>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Final Destination</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 78.542%; --rg-command: 14.912%"><i></i><b></b></span>
+                </span></th>
+                <td>2.36</td><td>0.45</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Battlefield</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 86.667%; --rg-command: 14.917%"><i></i><b></b></span>
+                </span></th>
+                <td>2.60</td><td>0.45</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Dream Land</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 87.708%; --rg-command: 0.000%"><i></i><b></b></span>
+                </span></th>
+                <td>2.63</td><td>0.00</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Yoshi’s Story</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 82.292%; --rg-command: 4.969%"><i></i><b></b></span>
+                </span></th>
+                <td>2.47</td><td>0.15</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Fountain of Dreams</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 82.292%; --rg-command: 24.835%"><i></i><b></b></span>
+                </span></th>
+                <td>2.47</td><td>0.75</td>
+              </tr>
+              <tr>
+                <th scope="row"><span class="rg-stage"><span>Pokémon Stadium (frozen)</span>
+                  <span class="rg-track" aria-hidden="true" style="--rg-free: 87.292%; --rg-command: 14.918%"><i></i><b></b></span>
+                </span></th>
+                <td>2.62</td><td>0.45</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </fieldset>
+        <figcaption>Reyn-26C played Fox against a level-9 CPU Fox in Melee. We held each command for 22 seconds and compared the rate of successful grabs with the no-command baseline on the same stage. <a href="https://www.frisson-labs.com/static/frisson/reyn/data/reyn26_release.json">Published benchmark data</a>.</figcaption>
+      </figure>
+
+      <h2 id="fire-fox">A hit can cost Fox a life</h2>
+      <p>Fire Fox is the move Fox uses to fly back to the stage. He charges up, then launches in a direction the player chooses. You can hit someone with it. You can also hit them on the way over the edge and fly too far out to get back.</p>
+      <p>Our first specialist for this move averaged 5.4 Fire Fox hits a minute. It also self-destructed about once every two minutes. We raised the penalty for a self-destruct in the next run. We changed a few other rewards at the same time, so it’s hard to pin the result on that penalty alone. What we saw in the training log was fewer hits and fewer attempts. Skipping Fire Fox altogether was one way to stay alive.</p>
+      <p>We changed when we scored the move. As Fox launched, we estimated how far past the edge he was headed. If the trajectory looked dangerous, we penalized the launch and gave him no credit for a hit along the way. After we added a margin for error and rewarded aiming at the opponent, Fox was still landing 5.2 hits a minute. Self-destructs were down to about one every twelve minutes. In both tests the command stayed on throughout play against a level-9 CPU on Final Destination. <a href="https://www.frisson-labs.com/reyn#steer-reward">The Fire Fox trials</a>.</p>
+      <p>Falco’s version of the move, Fire Bird, gave us a good reason to keep watching replays. We tested the four-character model with the instruction “Hit him with Fire Bird.” In 10 of 32 trials, at least one flight that started onstage hit the opponent. Here’s the median trial.</p>
+      <figure class="reyn-film">
+        <video controls playsinline preload="none" width="540" height="444" poster="media/falco-fire-bird.jpg" aria-label="Falco attempting Fire Bird on Final Destination" aria-describedby="fire-bird-caption">
+          <source src="media/falco-fire-bird.mp4" type="video/mp4">
+          <a href="media/falco-fire-bird.mp4">Watch the Falco clip</a>
+        </video>
+        <figcaption id="fire-bird-caption">Reyn 4C plays Falco on Final Destination against a level-9 CPU. The command comes on at 0:01 and stays on until 0:23. Falco tries Fire Bird repeatedly and misses every flight. <a href="https://www.frisson-labs.com/reyn#next-h4-a">Original footage and test conditions</a>.</figcaption>
+      </figure>
+
+      <h2 id="language">What happens when you ask Peach for a turnip?</h2>
+      <p>“Pull a turnip” is a perfectly ordinary request if you play Peach. It’s her down special. When you type those words, a small text model picks the corresponding command and leaves it active until you change or clear it. The model playing Peach then chooses the buttons and stick inputs frame by frame. You can type it once and let her look for an opening. <a href="https://github.com/frisson-labs/Reyn#language-steering">Reyn’s inference code</a>.</p>
+      <p>We taught Reyn to play under instruction with just four characters. After training on the labeled replays, we froze the 10-million-parameter fighting policy. About 2.2 million parameters remained trainable, including an adapter that lets the instruction influence the next action. Each specialist practiced a group of related commands. We compared its action probabilities with the unsteered policy’s in the same game state and penalized large differences. We then trained one model to imitate the specialists. When you clear the command, the policy skips the adapter.</p>
+      <p>For the full roster we kept those gameplay weights and fine-tuned only the text router. It picked the right command on all 208 entries in a test of generated phrases. Peach’s turnip is where you can see how much work remains after that. In the longer-phrase gameplay test against a level-9 Fox, Peach completed the move in all 12 turnip cases. Just one met the benchmark’s target for a useful result. Her parasol met its target in 11 of 12. Same character, same six stages. <a href="https://www.frisson-labs.com/reyn#steer-roster">Results for each move</a>.</p>
+      <details class="reyn-score-note">
+        <summary>How we got the 81.8% command-following score</summary>
+        <p>The release pools two tests. For general commands such as grabbing and moving to a platform, 386 of 424 cases met at least the looser of two thresholds. We tested Fox, Falco, Marth, and Mario. For special moves, 982 of 1,248 cases met the move’s target using longer phrases across all 26 characters. Together that’s 1,368 of 1,672 cases, or 81.8%. <a href="https://huggingface.co/frisson-labs/Reyn-26C#results">Full benchmark definitions</a>.</p>
+      </details>
+      <p>Speaking to Reyn works a little differently. In our voice prototype, a conversational model takes the router’s place. It reads the transcript alongside the recent conversation and game state. It can answer a question about the match or send the gameplay policy a command that fits the character and stage. While you’re talking, Reyn keeps playing. <a href="https://www.frisson-labs.com/reyn#steer-voice">How the voice prototype works</a>.</p>
+
+      <h2 id="doubles">Playing beside another Fox</h2>
+      <p>Ten seconds into the opening doubles clip in our lab post, we ask one Fox to go to the left platform on Battlefield and the other to go right. Faynt’s singles policy only saw itself and one opponent. In doubles there’s a second opponent to keep track of and a teammate who can get caught in the middle of a fight.</p>
+      <p>We trained a pair of Foxes against two copies of Faynt in a simulator. Our first attempt kept the fighting policy frozen and added an adapter that could see all four players. That barely helped. When we let training update the whole policy, the pair went on to win 84.4% of 160 games against two Faynts in Melee itself. The untrained pair won 56.2%. We added steering to the trained pair so each Fox could take its own instruction. <a href="https://www.frisson-labs.com/reyn#doubles">Team training and match results</a>.</p>
+      <p>When we penalized Fox for hitting his teammate, he attacked everyone less often. We had better luck checking the move he was about to start. If its hitbox would catch his teammate, we blocked the input. With a bot trained to imitate a human partner, this cut teammate damage by 71% to 74% against two level-9 CPUs. A back-air can still catch a teammate who moves into range after the attack starts. The downloadable model has a simpler option that blocks attacks when a teammate is close. <a href="https://www.frisson-labs.com/reyn#partner">Friendly-fire results</a> · <a href="https://huggingface.co/frisson-labs/Reyn-Pair#friendly-fire-mask">Filter in the release</a>.</p>
+      <p>The part I’d still like to get working is the handoff. One Fox knocks an opponent into the air, and the other has a chance to meet them on the way down. Our pair rarely followed up. We tried rewarding handoffs and ended up with both Foxes crowding the same opponent. I’d like to see the second Fox give its partner room for the first hit and be in position for the next one.</p>
+
+      <aside class="reyn-releases" aria-labelledby="release-title">
+        <h2 id="release-title">The released models</h2>
+        <p>All three sets of weights are in the <a href="https://huggingface.co/collections/frisson-labs/reyn">Reyn collection on Hugging Face</a>.</p>
+        <dl>
+          <div><dt><a href="https://huggingface.co/frisson-labs/Reyn-26C">Reyn-26C</a></dt><dd>Plays singles as any of the 26 characters and takes instructions in natural language.</dd></div>
+          <div><dt><a href="https://huggingface.co/frisson-labs/Reyn-Pair">Reyn-Pair</a></dt><dd>Plays two Fox teammates in doubles. You can give each Fox a different command from a fixed list.</dd></div>
+          <div><dt><a href="https://huggingface.co/frisson-labs/Wombo-Combo">Wombo-Combo</a></dt><dd>Two Foxes try to keep a combo going against a dummy opponent. They play without language commands.</dd></div>
+        </dl>
+      </aside>
+      <p class="reyn-credits">I worked on Reyn at Frisson Labs with Nikita Kuzmin and Tongke Xue. Rohit Swamy and Charles Niu advised the project. <a href="https://www.frisson-labs.com/reyn">Read our original post</a>.</p>
+      <p class="reyn-credits">Cover photograph by <a href="https://unsplash.com/photos/white-and-black-nintendo-gamecube-on-gray-surface-a4jQAuh7C30">Paweł Durczok on Unsplash</a>, color-graded for this article.</p>
+      <footer class="article-foot">
+        <a href="/#articles">&larr; All articles</a>
+        <a href="https://github.com/frisson-labs/Reyn">Inference code &rarr;</a>
+      </footer>
+    </article>
+  </main>
+
+  <footer class="site-foot">
+    <div class="wrap">
+      <div class="colophon">
+        <span>&copy; 2026 Ali Janati</span>
+        <span><a href="/">alijanati.com</a></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/site.js?v=landscape-4" defer></script>
+  <script src="/navigation.js?v=landscape-4" defer></script>
+</body>
+</html>

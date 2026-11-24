@@ -144,6 +144,10 @@
       <p class="tag">Recent</p>
       <ul>
         <li>
+          <span class="when">Nov 2026</span>
+          <span class="what">We released <a href="https://www.frisson-labs.com/reyn" target="_blank" rel="noopener">Reyn</a>, a model you can give instructions to while it plays Super Smash Bros. Melee. <a href="/articles/reyn/">My follow-up</a> starts with a grab Fox kept missing.</span>
+        </li>
+        <li>
           <span class="when">Oct 2026</span>
           <span class="what">New <a href="https://arxiv.org/abs/2610.02144" target="_blank" rel="noopener">Faynt paper</a> and <a href="/articles/faynt/">article</a> on training compact Transformer policies to play all 26 characters in competitive Melee, from human replays through distillation and reinforcement learning.</span>
         </li>
@@ -326,6 +330,22 @@
 
           <ul class="articles">
             <li class="article-row">
+              <div class="pub-fig content-fig" data-figure="reyn-launch" data-figure-label="Two launch paths near a stage edge" aria-hidden="true">
+                <svg viewBox="0 0 92 92">
+                  <path class="ink" d="M8 66h45l-7 7H18zM55 36h27l-5 5H59z"/>
+                  <path class="ink-faint" d="M28 58 73 70"/>
+                  <path class="hot" d="m28 58 38-29m-10 1 10-1-3 9"/>
+                  <circle class="ink" cx="25" cy="60" r="3.5"/>
+                  <circle class="hot-fill" cx="72" cy="25" r="4"/>
+                </svg>
+              </div>
+              <div class="article-copy">
+                <span class="when">Nov 2026</span>
+                <h3><a href="/articles/reyn/">Teaching Reyn to follow instructions in Melee</a></h3>
+                <p class="sum">Fox could hit an opponent with Fire Fox and fly offstage in the same move. How much should that hit be worth during training?</p>
+              </div>
+            </li>
+            <li class="article-row">
               <div class="pub-fig content-fig" data-figure="faynt-training" data-figure-label="Learning a shared policy across characters" aria-hidden="true">
                 <svg viewBox="0 0 92 92">
                   <path class="ink-faint" d="M16 20h20M16 46h20M16 72h20"/>
@@ -466,6 +486,25 @@
           <h2>Open source.</h2>
 
           <ul class="projects">
+            <li class="project">
+              <div class="pub-fig content-fig" data-figure="reyn-controller" data-figure-label="A spoken command and a game controller" aria-hidden="true">
+                <svg viewBox="0 0 92 92">
+                  <path class="ink" d="M23 10h40a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H44l-9 7v-7H23a5 5 0 0 1-5-5V15a5 5 0 0 1 5-5z"/>
+                  <path class="ink-faint" d="M27 19h31M27 24h21"/>
+                  <path class="ink" d="M30 46h31c7 0 11 5 14 13l4 13c2 7-4 11-9 6L59 68H33L22 78c-5 5-11 1-9-6l4-13c2-8 6-13 13-13z"/>
+                  <path class="hot" d="M30 53v12M24 59h12"/>
+                  <circle class="hot-fill" cx="60" cy="54" r="3"/>
+                  <circle class="hot-fill" cx="67" cy="61" r="3"/>
+                </svg>
+              </div>
+              <div class="project-copy">
+                <div class="head">
+                  <h3><a href="https://huggingface.co/collections/frisson-labs/reyn" target="_blank" rel="noopener">Reyn models</a></h3>
+                  <ul class="chips"><li><a href="https://huggingface.co/collections/frisson-labs/reyn" target="_blank" rel="noopener">Hugging&nbsp;Face collection</a></li></ul>
+                </div>
+                <p class="desc">Reyn-26C takes instructions in singles with any of Melee’s 26 characters. Reyn-Pair plays doubles with two Foxes you can direct separately. Wombo-Combo pairs two Foxes against a practice dummy.</p>
+              </div>
+            </li>
             <li class="project">
               <div class="pub-fig content-fig" data-figure="architecture-blocks" data-figure-label="Modular architecture and residual connections" aria-hidden="true">
                 <svg viewBox="0 0 92 92">

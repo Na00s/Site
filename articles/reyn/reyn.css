@@ -1,0 +1,123 @@
+/* One photographic field behind the headline and the console. The left edge
+   of the photograph supplies the tabletop beneath the title. */
+.reyn-hero.cover {
+  height: auto;
+  min-height: clamp(580px, 88svh, 850px);
+  align-items: stretch;
+  padding: calc(var(--header-height) + 64px) 0 72px;
+  background: #445b7a;
+}
+.reyn-filter-defs { position: absolute; pointer-events: none; }
+.reyn-photo-field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #202020;
+}
+.reyn-photo-field::before {
+  content: "";
+  position: absolute;
+  inset: 0 55% 0 0;
+  background: url("/articles/reyn/media/gamecube.jpg") left center / 500% 100% no-repeat;
+}
+.reyn-cover-photo {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 65%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  mask-image: linear-gradient(90deg, transparent, #000 16%);
+}
+.reyn-hero.cover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  height: auto;
+  background: linear-gradient(90deg, #09172f99, #0c1e3430 55%, transparent 80%),
+    linear-gradient(0deg, #08172f42, transparent 52%);
+  pointer-events: none;
+}
+.reyn-cover-words {
+  position: relative;
+  z-index: 2;
+  width: min(1180px, calc(100% - 168px));
+  margin: auto;
+  color: #fff9f0;
+}
+.reyn-byline, .reyn-cover-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 20px;
+  font: 14px/1.5 var(--sans);
+}
+.reyn-byline { margin: 0 0 24px; }
+.reyn-byline a, .reyn-cover-links a { color: inherit; }
+.reyn-byline time { padding-left: 20px; border-left: 1px solid rgb(255 255 255 / 45%); }
+.reyn-cover-words h1 {
+  max-width: min(13.6ch, 46vw);
+  margin: 0;
+  font: 400 clamp(48px, 6vw, 88px)/.99 var(--serif);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.reyn-cover-links { margin-top: 34px; }
+.reyn-cover-links a, .reyn-byline a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #c1c9c8; }
+.reyn-article { padding-top: clamp(64px, 8vw, 108px); }
+.reyn-article a { text-underline-offset: 3px; }
+.reyn-film { max-width: 540px; margin: 34px auto 42px; }
+.reyn-film video { display: block; width: 100%; height: auto; background: #12171f; border-radius: 5px; }
+.reyn-film figcaption { margin: 12px 0 0; font: 14px/1.55 var(--sans); color: var(--muted); }
+.reyn-film figcaption a, .reyn-releases a { text-decoration: underline; }
+.reyn-article .reyn-releases { margin: 54px 0 26px; padding: 27px 0; border-block: 1px solid var(--line); }
+.reyn-releases h2 { margin: 0 0 12px; font-size: 27px; }
+.reyn-releases p { margin: 0 0 22px; }
+.reyn-releases dl { margin: 0; }
+.reyn-releases dl div { display: grid; grid-template-columns: 122px 1fr; gap: 10px; margin: 10px 0; }
+.reyn-releases dt { font: 500 15px/1.6 var(--sans); }
+.reyn-releases dd { margin: 0; font-size: 16px; line-height: 1.5; }
+.reyn-article .reyn-credits { color: var(--muted); font: 14px/1.6 var(--sans); }
+@media (min-width: 900px) and (max-width: 1199px) {
+  .reyn-hero.cover { min-height: clamp(480px, 58vw, 680px); }
+}
+@media (max-width: 899px) {
+  .reyn-hero.cover {
+    min-height: 0;
+    padding: calc(var(--header-height) + min(60vw, 42svh)) 0 38px;
+  }
+  .reyn-photo-field { top: var(--header-height); }
+  .reyn-photo-field::before {
+    inset: 0;
+    background: linear-gradient(180deg, #282828, #3d3d3d 54%, #262626);
+  }
+  .reyn-cover-photo {
+    inset: 0 0 auto;
+    width: 100%;
+    height: min(73vw, 51svh);
+    object-position: center 52%;
+    mask-image: linear-gradient(#000 78%, transparent);
+  }
+  .reyn-hero.cover::after {
+    background: linear-gradient(0deg, #09172f94 0%, #0c1e3455 38%, transparent 66%);
+  }
+  .reyn-cover-words { width: calc(100% - 48px); margin: auto; }
+  .reyn-cover-words h1 { max-width: 18ch; font-size: clamp(38px, 8vw, 57px); }
+  .reyn-byline, .reyn-cover-links { font-size: 13px; }
+}
+@media (max-width: 720px) {
+  .reyn-releases dl div { display: block; margin-top: 16px; }
+  .reyn-releases dd { margin-top: 3px; }
+}
+.reyn-hero .reyn-cover-words h1 { text-align: left; }
+.reyn-score-note {
+  border-block: 1px solid var(--line);
+  margin: 24px 0;
+  padding: 14px 0;
+  font: 15px/1.55 var(--sans);
+}
+.reyn-score-note summary { cursor: pointer; font-weight: 500; }
+.reyn-score-note summary:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+.reyn-score-note p { margin: 12px 0 3px; }
+.reyn-score-note a { text-decoration: underline; }
