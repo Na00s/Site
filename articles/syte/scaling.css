@@ -1,0 +1,198 @@
+.syte-fit-card {
+  --sf-accent: var(--accent, #256c5b);
+  --sf-shade: #bacbc2;
+  margin: 1.8rem 0;
+  padding: clamp(.8rem, 2.5vw, 1.45rem);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  font-family: var(--sans);
+}
+
+[data-theme="dark"] .syte-fit-card { --sf-shade: #374849; }
+
+.syte-fit-card h3 {
+  margin: 0 0 1rem;
+  font: 500 clamp(1.3rem, 2.8vw, 1.65rem)/1.15 var(--serif);
+}
+
+.syte-fit-subhead {
+  margin: 1.8rem 0 .7rem;
+  font: 500 clamp(1.32rem, 3vw, 1.72rem)/1.18 var(--serif);
+}
+
+.syte-fit-equation {
+  margin: 1.15rem 0 1.45rem;
+  color: var(--ink);
+  font-size: 1.24rem;
+}
+
+.syte-fit-functions > summary {
+  width: fit-content;
+  color: var(--sf-accent);
+  font: 500 1rem/1.4 var(--sans);
+  cursor: pointer;
+}
+.syte-fit-functions > p {
+  margin: 1rem 0 .6rem;
+  font: 400 1rem/1.5 var(--serif);
+}
+.syte-fit-functions .sf-math-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: .5rem 0;
+  font-size: clamp(.88rem, 3vw, 1.12rem);
+}
+
+.syte-fit-scroll {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border-radius: .15rem;
+}
+
+.syte-fit-scroll:focus-visible, .syte-fit-card summary:focus-visible {
+  outline: 2px solid var(--sf-accent);
+  outline-offset: 2px;
+}
+
+.syte-fit-card table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font: 500 .78rem/1.35 var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.syte-fit-card table caption, .syte-fit-card .sf-sr, .syte-fit-card .sf-radio {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.syte-fit-card td, .syte-fit-card th {
+  padding: .35rem .38rem;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.syte-fit-card th {
+  font-family: var(--sans);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.syte-fit-card thead th { background: var(--paper); }
+.syte-fit-card th[scope="colgroup"] { text-align: center; }
+.syte-fit-card th:first-child { text-align: left; }
+.syte-fit-grid table { min-width: 32rem; }
+.syte-fit-grid thead tr:last-child th { text-align: right; }
+.syte-fit-grid th[scope="row"], .syte-fit-grid th[rowspan] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+  box-shadow: 2px 0 0 var(--paper);
+}
+
+.syte-fit-grid .sf-v0 { --sf-strength: 7%; }
+.syte-fit-grid .sf-v1 { --sf-strength: 12%; }
+.syte-fit-grid .sf-v2 { --sf-strength: 20%; }
+.syte-fit-grid .sf-v3 { --sf-strength: 29%; }
+.syte-fit-grid .sf-v4 { --sf-strength: 39%; }
+
+.syte-fit-grid td:not(.sf-gap) {
+  background: color-mix(in srgb, var(--sf-accent) var(--sf-strength), var(--paper));
+  border-radius: 2px;
+}
+.syte-fit-grid .sf-best {
+  box-shadow: inset 0 0 0 1.5px var(--sf-accent);
+  font-weight: 700;
+}
+.syte-fit-grid .sf-gap { color: var(--muted); }
+
+.syte-fit-card figcaption, .syte-fit-card .sf-y, .syte-fit-card .sf-picker legend {
+  color: var(--muted);
+  font: 400 .85rem/1.5 var(--sans);
+}
+.syte-fit-card figcaption {
+  margin: .85rem 0 0;
+  text-align: left;
+}
+.syte-fit-card .sf-picker { border: 0; padding: 0; min-width: 0; margin: 0; }
+.syte-fit-card .sf-picker legend { padding: 0; margin-bottom: .35rem; }
+.syte-fit-card label {
+  display: inline-block;
+  padding: .28rem .43rem;
+  margin: .12rem .06rem .12rem 0;
+  border: 1px solid var(--line);
+  border-radius: .25rem;
+  color: var(--ink);
+  font: 500 .79rem/1.3 var(--mono);
+  cursor: pointer;
+}
+.syte-fit-card .sf-radio:checked + label {
+  color: var(--sf-accent);
+  border-color: var(--sf-accent);
+  box-shadow: inset 0 0 0 1px var(--sf-accent);
+}
+.syte-fit-card .sf-radio:focus-visible + label { outline: 2px solid var(--sf-accent); outline-offset: 2px; }
+.syte-fit-card .sf-plot { max-width: 34rem; margin: 1rem auto 0; }
+.syte-fit-card .sf-y { margin: 0 0 .15rem; }
+.syte-fit-card svg { display: block; width: 100%; height: auto; overflow: visible; }
+.syte-fit-card .sf-gridline { stroke: var(--line); stroke-width: .7; }
+.syte-fit-card .sf-axisline { stroke: var(--muted); stroke-width: .8; }
+.syte-fit-card .sf-tick, .syte-fit-card .sf-axisname {
+  fill: var(--muted);
+  font: 11px var(--sans);
+}
+.syte-fit-card .sf-axisname { fill: var(--ink); font-size: 12px; }
+.syte-fit-card .sf-curve { fill: none; }
+.syte-fit-card .sf-outputs { margin: .85rem 0 0; }
+.syte-fit-card .sf-readout {
+  margin: 0;
+  padding: .65rem 0;
+  border-block: 1px solid var(--line);
+  color: var(--ink);
+  font: 400 .9rem/1.45 var(--sans);
+}
+.syte-fit-card .sf-readout strong { font-weight: 600; }
+.syte-fit-card .sf-readout span { display: block; color: var(--muted); }
+.syte-fit-card .sf-details { margin-top: .8rem; }
+.syte-fit-card .sf-details summary {
+  width: fit-content;
+  color: var(--sf-accent);
+  font: 500 .83rem/1.5 var(--sans);
+  cursor: pointer;
+}
+.syte-fit-card .sf-details table { margin-top: .65rem; }
+
+.syte-fit-card #syte-fit-c0:checked ~ :is(.sf-plot, .sf-outputs) .sf-c0,
+.syte-fit-card #syte-fit-c1:checked ~ :is(.sf-plot, .sf-outputs) .sf-c1,
+.syte-fit-card #syte-fit-c2:checked ~ :is(.sf-plot, .sf-outputs) .sf-c2,
+.syte-fit-card #syte-fit-c3:checked ~ :is(.sf-plot, .sf-outputs) .sf-c3,
+.syte-fit-card #syte-fit-c4:checked ~ :is(.sf-plot, .sf-outputs) .sf-c4,
+.syte-fit-card #syte-fit-c5:checked ~ :is(.sf-plot, .sf-outputs) .sf-c5,
+.syte-fit-card #syte-fit-c6:checked ~ :is(.sf-plot, .sf-outputs) .sf-c6,
+.syte-fit-card #syte-fit-c7:checked ~ :is(.sf-plot, .sf-outputs) .sf-c7 {
+  --sf-selected: block;
+  --sf-line-color: var(--sf-accent);
+  --sf-line-width: 2.5;
+}
+.syte-fit-card .sf-curve { stroke: var(--sf-line-color, var(--sf-shade)); stroke-width: var(--sf-line-width, 1.1); }
+.syte-fit-card .sf-marker { display: var(--sf-selected, none); fill: var(--sf-accent); stroke: var(--paper); stroke-width: 1.1; }
+.syte-fit-card .sf-edge { fill: var(--paper); stroke: var(--sf-accent); stroke-width: 2; }
+.syte-fit-card .sf-readout { display: var(--sf-selected, none); }
+
+@media print {
+  .syte-fit-card .sf-picker legend, .syte-fit-card .sf-picker label { display: none; }
+  .syte-fit-card .sf-picker .sf-radio:checked + label { display: inline-block; }
+  .syte-fit-card .syte-fit-scroll { overflow: visible; }
+  .syte-fit-card { break-inside: avoid; print-color-adjust: exact; }
+}
