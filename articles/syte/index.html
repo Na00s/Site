@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Training Syte for competitive Counter-Strike 2 · Ali Janati</title>
+  <meta name="description" content="How we chose a model size for live play, distilled a 280M teacher into smaller policies, and trained an 80M Counter-Strike 2 policy that beat Valve’s Elite bots and MimiCS v10.">
+  <link rel="canonical" href="https://alijanati.com/articles/syte/">
+  <meta name="author" content="Ali Janati">
+  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#060b1d" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://alijanati.com/articles/syte/">
+  <meta property="og:title" content="Training Syte for competitive Counter-Strike 2">
+  <meta property="og:description" content="How we chose a model size for live play, distilled a 280M teacher into smaller policies, and trained an 80M Counter-Strike 2 policy that beat Valve’s Elite bots and MimiCS v10.">
+  <meta property="og:image" content="https://alijanati.com/articles/syte/media/ait-benhaddou.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="2000">
+  <meta property="og:image:height" content="1500">
+  <meta property="og:image:alt" content="The hillside settlement of Aït Benhaddou, Morocco, before sunrise.">
+  <link rel="icon" href="/favicon.ico?v=fuji-icon-1" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/assets/images/favicon.svg?v=fuji-icon-1" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="/assets/images/apple-touch-icon.png?v=fuji-icon-1" sizes="180x180">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("reference-theme");
+        if (!t) t = "light";
+        document.documentElement.setAttribute("data-theme", t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preload" href="/assets/serif.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/assets/mono.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/site.css?v=navy-dark-2">
+  <link rel="stylesheet" href="/article.css?v=article-scenes-1">
+  <link rel="stylesheet" href="syte.css">
+  <link rel="stylesheet" href="figures.css">
+</head>
+<body class="article-page syte-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-head" id="top">
+    <div class="wrap bar">
+      <a class="wordmark" href="/">Ali Janati<span class="dot">.</span></a>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="/#papers">Papers</a>
+        <a href="/#articles">Articles</a>
+        <a href="/#open-source">Open source</a>
+        <button class="theme-toggle" type="button" aria-label="Toggle color theme" title="Light / dark">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 2v14a7 7 0 0 1 0-14z" fill="currentColor"/></svg>
+        </button>
+      </nav>
+      <button class="menu-toggle" type="button" aria-label="Navigation menu" aria-expanded="false" aria-controls="site-nav" data-preview-ui><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h7"/></svg></button>
+    </div>
+  </header>
+
+
+  <main id="main">
+    <header class="cover syte-hero" aria-labelledby="article-title">
+      <img class="syte-landscape" src="media/ait-benhaddou.jpg" width="2000" height="1500" fetchpriority="high" alt="Earthen houses and palms below the hilltop granary at Aït Benhaddou, Morocco.">
+      <div class="syte-cover-words">
+        <p class="syte-meta"><a href="/#articles">Articles</a> <time datetime="2026-12">December 2026</time></p>
+        <h1 id="article-title">Training Syte for competitive <span class="game-title">Counter-Strike 2</span></h1>
+        <p class="syte-deck">We studied how imitation learning scales on professional replays. After distillation and live reinforcement learning, five copies of our 80M-parameter policy beat Valve’s Elite bots and MimiCS v10.</p>
+        <p class="syte-credit"><span>Ali Janati</span><a href="https://www.frisson-labs.com/syte">Frisson Labs report</a><a href="https://x.com/gradientszn/status/2129633966676435241">Launch post</a></p>
+      </div>
+    </header>
+    <div class="syte-layout">
+      <nav class="syte-index" aria-label="Article sections"><h2>In this article</h2><ul><li><a href="#replays">Who drew the rifle?</a></li><li><a href="#scaling">How large a policy?</a></li><li><a href="#timing">Nine ticks to react</a></li><li><a href="#grenades">The grenades Syte kept buying</a></li><li><a href="#rounds">How the rounds ended</a></li></ul></nav>
+      <details class="syte-mobile-index"><summary>In this article</summary><nav aria-label="Article sections"><ul><li><a href="#replays">Who drew the rifle?</a></li><li><a href="#scaling">How large a policy?</a></li><li><a href="#timing">Nine ticks to react</a></li><li><a href="#grenades">The grenades Syte kept buying</a></li><li><a href="#rounds">How the rounds ended</a></li></ul></nav></details>
+      <article class="syte-story" aria-labelledby="article-title">
+        <p class="opening">I played against Syte on Dust2. I had four of Valve’s Elite bots on my side. Across the map were five copies of the policy I’d trained at Frisson Labs. <a href="#dust2-footage">We lost 9–3.</a></p>
+        <p>All five opponents ran on one GPU. Each received structured game state from its own player’s perspective and chose its own keyboard and mouse inputs. To train Syte from professional replays, we first had to recover what one player could see and which actions that player had chosen.</p>
+
+        <h2 id="replays">Who drew the rifle?</h2>
+        <p>In an early Dust2 drill, our 100M policy held the button to plant the bomb for 200 ticks, then drew its rifle and cancelled the plant. On its next attempt, the policy finished planting and the game drew the rifle automatically. Our replay parser had labeled both events as weapon switches. A model that predicts the automatic switch a few ticks early can cancel its own plant.</p>
+        <p>In 40 professional Dust2 recordings, the game itself triggered 7.6% of the events we labeled as weapon switches. Blocking switches during a plant improved completion in the drill. Across 120 full games, the rule would have intervened only seven times, so we left it off.</p>
+        <p>A replay also records opponents behind walls. To reconstruct one player’s view, we traced sightlines from their eyes to each opponent’s head and chest, checking for walls and smoke. An opponent in a teammate’s sight for 24 consecutive ticks appeared as a coarse position on radar. An unseen player’s footsteps gave Syte a rough direction and distance. The player’s identity stayed hidden.</p>
+        <h2 id="scaling">How large a policy?</h2>
+        <p>We trained on 2,178 professional matches across ten maps. Given one player’s view and recent controls, the task was to predict their next quarter-second of play. We ran 71 experiments across 12 model sizes, from 5M to 300M parameters. To compare sizes at equal compute, we counted the work per replay window, since overlapping predictions share a Transformer pass.</p>
+        <p>At a budget of 5 × 10<sup>17</sup> FLOPs, the fitted curve put the lowest held-out action loss near 64M parameters. Doubling the budget moved the minimum to 143M. Doubling it again moved it to 280M. In a separate timing test, we asked an untrained 300M model for a fresh plan every 12.5 milliseconds on one G4 GPU. Even after warmup, it missed all 960 deadlines. We chose 80M, 100M, and 160M for the three training budgets. <a href="https://www.frisson-labs.com/syte#scaling-laws-and-pre-training">Scaling curves and timing results</a>.</p>
+        <p>We distilled an older 280M teacher into all three policies using its action probabilities and the professionals’ recorded controls. With <a href="/articles/faynt/">Faynt</a>, emphasizing the winners’ replays had helped in one-on-one Melee. We tried the same idea here. All three students predicted winning players’ actions better on held-out events when they had trained on both teams. We took the 80M student into live matches.</p>
+
+        <h2 id="timing">Nine ticks to react</h2>
+        <p>At 64 ticks per second, a new input is due every 15.625 milliseconds. Syte uses a ten-layer Transformer to read 251 ticks of player history, just under four seconds. A two-layer decoder plans 16 ticks of movement, button presses, mouse turns, and weapon switches. It takes the actions already in the server’s queue as the start of its plan and predicts the rest.</p>
+        <p>We chose the queue length in an earlier experiment with a recurrent decoder on a T4 GPU. With four ticks committed, the GPU had 62.5 ms to decode the remaining twelve. The median decode took 72 ms, and the server discarded late plans. Keeping eight ticks in the queue gave the same decoder enough time to deliver the next plan.</p>
+        <figure class="syte-queue" aria-labelledby="queue-heading">
+          <figcaption id="queue-heading">When can Syte change its next action?</figcaption>
+          <p class="queue-intro">An opponent appears at tick <var>t</var>. Syte plays with eight ticks already committed. Compare that with the four-tick trial.</p>
+          <fieldset class="queue-controls">
+            <legend class="queue-sr">Choose how many actions are already committed</legend>
+            <input class="queue-radio" type="radio" name="syte-prefix" id="queue-p8" aria-describedby="queue-summary-p8" checked>
+            <label class="queue-choice" for="queue-p8"><b>8</b> queued ticks</label>
+            <input class="queue-radio" type="radio" name="syte-prefix" id="queue-p4" aria-describedby="queue-summary-p4">
+            <label class="queue-choice" for="queue-p4"><b>4</b> queued ticks</label>
+            <div class="queue-plot" aria-hidden="true">
+              <p class="queue-axis">Ticks after observation <var>t</var></p>
+              <ol class="queue-ticks">
+                <li>1</li><li>2</li><li>3</li><li>4</li>
+                <li>5</li><li>6</li><li>7</li><li>8</li>
+                <li>9</li><li>10</li><li>11</li><li>12</li>
+                <li>13</li><li>14</li><li>15</li><li>16</li>
+              </ol>
+              <div class="queue-key">
+                <span><i class="queue-solid"></i>Committed</span>
+                <span><i class="queue-first"></i>First new action</span>
+                <span><i class="queue-later"></i>Later predictions</span>
+              </div>
+            </div>
+            <div class="queue-results" aria-live="polite">
+              <div class="queue-state queue-state-p8" id="queue-summary-p8">
+                <dl class="queue-metrics">
+                  <div><dt>First possible change</dt><dd><var>t</var> + 9 <small>141 ms</small></dd></div>
+                  <div><dt>On-time actions on T4</dt><dd>99.8%</dd></div>
+                </dl>
+                <p>The plan keeps ticks 1 through 8 and predicts ticks 9 through 16. Syte requests a new plan every two ticks, so later predictions can change before they play.</p>
+              </div>
+              <div class="queue-state queue-state-p4" id="queue-summary-p4">
+                <dl class="queue-metrics">
+                  <div><dt>First possible change</dt><dd><var>t</var> + 5 <small>78 ms</small></dd></div>
+                  <div><dt>On-time actions on T4</dt><dd>1.5%</dd></div>
+                </dl>
+                <p>The plan keeps ticks 1 through 4 and predicts ticks 5 through 16. The server can replace later predictions when it gets a fresh plan.</p>
+              </div>
+            </div>
+          </fieldset>
+          <p class="queue-method">Coverage counts eligible server ticks with an on-time model action. Both trials used the same weights and seed at 64 Hz.</p>
+        </figure>
+
+        <p>The queue also determined which plan earned a reward during reinforcement learning. Suppose Syte sees an opponent and lands a shot three ticks later. The server had already queued that shot before the opponent appeared. To assign credit, we traced each input the server executed back to the plan that produced it. If the server played two actions before replacing the plan, only those two contributed to its policy gradient.</p>
+
+        <h2 id="grenades">The grenades Syte kept buying</h2>
+        <p>We ran 143 reinforcement learning experiments from the same distilled checkpoint. In one branch, Moving KL, we penalized changes in action probabilities relative to the policy that had played the latest game. We evaluated one learned player alongside four Elite teammates. The team won 40.8% of its rounds with the imitation policy and 57.3% with Moving KL. The new policy got more kills and had almost stopped throwing grenades.</p>
+        <figure class="syte-trade" aria-labelledby="syte-trade-title">
+          <h3 id="syte-trade-title">Kills and grenade throws</h3>
+          <p class="syte-trade-unit">Mean per round for the learned player</p>
+          <div class="syte-trade-panels">
+            <div>
+              <h4>Enemy kills</h4>
+              <dl>
+                <div class="syte-trade-row" style="--bar-width: 15.5%">
+                  <dt>Imitation</dt><dd>0.31</dd>
+                </div>
+                <div class="syte-trade-row syte-trade-rl" style="--bar-width: 59.5%">
+                  <dt>Moving KL</dt><dd>1.19</dd>
+                </div>
+              </dl>
+              <div class="syte-trade-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span></div>
+            </div>
+            <div>
+              <h4>Grenade throws</h4>
+              <dl>
+                <div class="syte-trade-row" style="--bar-width: 88%">
+                  <dt>Imitation</dt><dd>1.76</dd>
+                </div>
+                <div class="syte-trade-row syte-trade-rl" style="--bar-width: 7%">
+                  <dt>Moving KL</dt><dd>0.14</dd>
+                </div>
+              </dl>
+              <div class="syte-trade-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span></div>
+            </div>
+          </div>
+          <figcaption>Each checkpoint played 48 games across six maps. One Syte played alongside four Elite bots against five Elite opponents.</figcaption>
+        </figure>
+
+        <p>A rifle hit earned an immediate reward. A flashbang could help a teammate several actions later, and few throws led to a reward in our training games. The odd part was that the Moving KL player still carried 3.16 grenades at the start of a round on average. We had skipped the buying phase during reinforcement learning, so its buying decisions still reflected what professionals carried.</p>
+
+        <h2 id="rounds">How the rounds ended</h2>
+        <p>To choose the release checkpoint, we fielded five copies of each policy against Valve’s strongest built-in bots. During training, the Experimental branch won 68% of rounds against Elite and Moving KL won 62%. We froze the Experimental weights and tested them across six maps, with equal numbers of rounds on attack and defense. Syte won 70.5% when it chose its own purchases. When a script bought equipment for Syte before each round, it won 218 of 288 (75.7%).</p>
+        <p>Against MimiCS v10, another policy that plays from structured game state, both teams used the same buying rule. Syte won 187 of 240 rounds across five maps. The server kicked MimiCS players for friendly fire in eight games. In the twelve games without kicks, Syte won 112 of 144 rounds (77.8%). <a href="https://www.frisson-labs.com/syte#competitive-scorecard">Match scorecards</a>.</p>
+        <figure class="syte-film" id="dust2-footage">
+          <a class="film-cover" href="https://www.frisson-labs.com/syte#human-highlights" data-clip="https://www.frisson-labs.com/static/frisson/syte/media/human-highlights.mp4">
+            <img src="media/dust2.jpg" alt="A Syte player crosses the A site on Dust2, seen from my side of the match." fetchpriority="low" width="1920" height="1080">
+            <span class="film-play">Watch the Dust2 highlights</span>
+          </a>
+          <figcaption><span>Highlights from my Dust2 match, with live commentary.</span><a href="https://www.frisson-labs.com/syte#human-highlights" hidden>Watch at Frisson Labs</a></figcaption>
+        </figure>
+        <p>Of Syte’s 218 wins against Elite with scripted buys, 203 came by eliminating the other team. That left a question the win rate couldn’t answer. When the other team did plant the bomb, could Syte get back in time? In the earlier games with one Moving KL player, opponents planted 160 times while that player was still alive. It got within 100 game units of the bomb 17 times, started three defuses, and finished one.</p>
+        <p>In the next run I want to start some training rounds just after an enemy plant, with Syte on defense. I’d then return to full matches and count how often a defender who survives the plant goes on to defuse the bomb.</p>
+        <footer class="syte-end">
+          <p>The <a href="https://huggingface.co/collections/frisson-labs/syte">released checkpoints</a> include the 80M policy that played these matches and the 100M and 160M distilled models. Rohit Swamy, Charles Niu, and Nikita Kuzmin advised this work at Frisson Labs.</p>
+          <p class="photo-credit">Cover photograph of Aït Benhaddou by <a href="https://commons.wikimedia.org/wiki/File:20151122_Morocco_2714_A%C3%AFt_Ben_Haddou_sRGB_(24401181861).jpg">Dan Lundberg</a>, cropped and color graded. <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>.</p>
+          <a class="cite-link" href="https://www.frisson-labs.com/syte#citation">How to cite this work<span aria-hidden="true">↗</span></a>
+        </footer>
+      </article>
+    </div>
+  </main>
+  <script src="/site.js"></script>
+  <script src="syte.js"></script>
+</body>
+</html>
