@@ -1,9 +1,11 @@
 .syte-page {
-  --accent: #256c5b;
+  --accent: #76591f;
   --gutter: clamp(20px, 5.8vw, 90px);
 }
-[data-theme="dark"] .syte-page {
-  --accent: #a8d6c2;
+@media screen {
+  [data-theme="dark"] .syte-page {
+    --accent: #c3a46b;
+  }
 }
 .syte-page .site-head {border-bottom: 1px solid var(--line);}
 .syte-page .site-head .bar {width: min(1450px, calc(100% - 2 * var(--gutter)));}
@@ -182,6 +184,16 @@
   html {scroll-behavior: auto;}
 }
 @media print {
+  :root[data-theme] {
+    --paper: #fff;
+    --ink: #141413;
+    --muted: #5e5d59;
+    --faint: #77756f;
+    --section-heading: #648bba;
+    --line: #deddd5;
+    color-scheme: light;
+    background: var(--paper);
+  }
   .syte-page main {padding: 0;}
   .syte-page .site-head, .syte-page .skip-link, .syte-index, .syte-mobile-index, .film-play {display: none;}
   .syte-layout {width: 100%; max-width: none; display: block; margin: 0; padding: 0;}

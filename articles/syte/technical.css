@@ -1,7 +1,6 @@
 .syte-index {max-height: calc(100svh - 112px); overflow-y: auto; overscroll-behavior: contain;}
 .syte-index h2 {font-size: 13px; color: var(--ink); margin-bottom: 9px;}
 .syte-index li a {padding: 5px 0; line-height: 1.35;}
-.syte-index .notes-links, .syte-mobile-index .notes-links {margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);}
 .syte-code, .syte-data {
   color: var(--ink);
   margin: 1.5rem 0 2rem;
@@ -26,13 +25,14 @@
 .syte-code pre code {font: inherit; white-space: pre;}
 .syte-story :is(p, figcaption) code {font: 400 .83em/1.5 var(--mono); overflow-wrap: anywhere;}
 .syte-code .py-key {color: #70416b;}
-.syte-code .py-str {color: #326653;}
+.syte-code .py-str {color: var(--accent);}
 .syte-code .py-num {color: #48588a;}
 .syte-code .py-comment {color: #585f64;}
-[data-theme="dark"] .syte-code .py-key {color: #efbfe3;}
-[data-theme="dark"] .syte-code .py-str {color: #a3d9bd;}
-[data-theme="dark"] .syte-code .py-num {color: #b9c9fc;}
-[data-theme="dark"] .syte-code .py-comment {color: #adb5c5;}
+@media screen {
+  [data-theme="dark"] .syte-code .py-key {color: #efbfe3;}
+  [data-theme="dark"] .syte-code .py-num {color: #b9c9fc;}
+  [data-theme="dark"] .syte-code .py-comment {color: #adb5c5;}
+}
 .syte-data figcaption {font: 450 clamp(20px, 2.2vw, 25px)/1.25 var(--serif);}
 .table-scroll {max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain;}
 .syte-data table {width: 100%; border-collapse: collapse; font: 500 .9rem/1.4 var(--sans); font-variant-numeric: tabular-nums;}
@@ -54,9 +54,6 @@
   .syte-code pre, .syte-code pre code {white-space: pre-wrap; overflow-wrap: anywhere; font-size: 8.5pt; line-height: 1.45;}
   .table-scroll {overflow: visible;}
   .syte-code figcaption, .syte-data .data-note {font-size: 9.5pt;}
-}
-
-@media print {
   .syte-story details::details-content {display: block; content-visibility: visible;}
   .syte-story details > summary {list-style: none;}
 }

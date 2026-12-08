@@ -1,6 +1,6 @@
 .syte-fit-card {
-  --sf-accent: var(--accent, #256c5b);
-  --sf-shade: #bacbc2;
+  --sf-accent: var(--accent);
+  --sf-shade: #9a8868;
   margin: 1.8rem 0;
   padding: clamp(.8rem, 2.5vw, 1.45rem);
   color: var(--ink);
@@ -10,7 +10,9 @@
   font-family: var(--sans);
 }
 
-[data-theme="dark"] .syte-fit-card { --sf-shade: #374849; }
+@media screen {
+  [data-theme="dark"] .syte-fit-card { --sf-shade: #79694f; }
+}
 
 .syte-fit-card h3 {
   margin: 0 0 1rem;
@@ -101,6 +103,10 @@
   box-shadow: 2px 0 0 var(--paper);
 }
 
+.syte-fit-grid { --cell-accent: #256c5b; }
+@media screen {
+  [data-theme="dark"] .syte-fit-grid { --cell-accent: #a8d6c2; }
+}
 .syte-fit-grid .sf-v0 { --sf-strength: 7%; }
 .syte-fit-grid .sf-v1 { --sf-strength: 12%; }
 .syte-fit-grid .sf-v2 { --sf-strength: 20%; }
@@ -108,11 +114,11 @@
 .syte-fit-grid .sf-v4 { --sf-strength: 39%; }
 
 .syte-fit-grid td:not(.sf-gap) {
-  background: color-mix(in srgb, var(--sf-accent) var(--sf-strength), var(--paper));
+  background: color-mix(in srgb, var(--cell-accent) var(--sf-strength), var(--paper));
   border-radius: 2px;
 }
 .syte-fit-grid .sf-best {
-  box-shadow: inset 0 0 0 1.5px var(--sf-accent);
+  box-shadow: inset 0 0 0 1.5px var(--cell-accent);
   font-weight: 700;
 }
 .syte-fit-grid .sf-gap { color: var(--muted); }

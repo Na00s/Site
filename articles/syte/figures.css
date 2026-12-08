@@ -1,6 +1,6 @@
 .syte-queue {
-  --q-accent: #235f50;
-  --q-tint: #e7f0e9;
+  --q-accent: var(--accent);
+  --q-tint: color-mix(in srgb, var(--accent) 11%, var(--paper));
   --q-committed: #596568;
   --q-rule: var(--line, #deddd5);
   --q-ink: var(--ink, #141413);
@@ -17,10 +17,10 @@
   color: var(--q-ink);
   text-align: left;
 }
-[data-theme="dark"] .syte-queue {
-  --q-accent: #a3d9c4;
-  --q-tint: #1b332e;
-  --q-committed: #a0b1bd;
+@media screen {
+  [data-theme="dark"] .syte-queue {
+    --q-committed: #a0b1bd;
+  }
 }
 .syte-queue > figcaption {
   margin: 0;
@@ -186,7 +186,7 @@
 
 .syte-trade {
   --st-imitation: #73746a;
-  --st-rl: #17675c;
+  --st-rl: var(--accent);
   --st-track: #e9e7df;
   margin: 2rem 0;
   padding: clamp(1rem, 3vw, 1.75rem);
@@ -197,10 +197,11 @@
   font-family: var(--sans, Arial, sans-serif);
 }
 
-[data-theme="dark"] .syte-trade {
-  --st-imitation: #adb5c7;
-  --st-rl: #77d4c1;
-  --st-track: #263348;
+@media screen {
+  [data-theme="dark"] .syte-trade {
+    --st-imitation: #adb5c7;
+    --st-track: #263348;
+  }
 }
 
 .syte-trade h3 {

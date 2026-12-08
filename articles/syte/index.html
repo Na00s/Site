@@ -70,14 +70,15 @@
       </div>
     </header>
     <div class="syte-layout">
-      <nav class="syte-index" aria-label="Article sections"><h2>In this article</h2><ul><li><a href="#architecture">Tick encoder</a></li><li><a href="#action-decoder">Action decoder</a></li><li><a href="#pretraining-sweep">Scaling laws and IsoFLOPs</a></li><li><a href="#distillation">Distillation</a></li><li><a href="#rollouts">RL rollouts and PPO</a></li><li><a href="#value-network">Value network</a></li><li><a href="#reward-design">Rewards and regularization</a></li><li><a href="#benchmarks">Frozen-policy benchmarks</a></li></ul><ul class="notes-links"><li><a href="#match-notes">Playing against Syte</a></li><li><a href="#replays">Reconstructing replays</a></li><li><a href="#scaling">Sizing the live policy</a></li><li><a href="#timing">Nine ticks to react</a></li><li><a href="#grenades">Purchases after RL</a></li><li><a href="#rounds">How the rounds ended</a></li></ul></nav>
-      <details class="syte-mobile-index"><summary>In this article</summary><nav aria-label="Article sections"><ul><li><a href="#architecture">Tick encoder</a></li><li><a href="#action-decoder">Action decoder</a></li><li><a href="#pretraining-sweep">Scaling laws and IsoFLOPs</a></li><li><a href="#distillation">Distillation</a></li><li><a href="#rollouts">RL rollouts and PPO</a></li><li><a href="#value-network">Value network</a></li><li><a href="#reward-design">Rewards and regularization</a></li><li><a href="#benchmarks">Frozen-policy benchmarks</a></li></ul><ul class="notes-links"><li><a href="#match-notes">Playing against Syte</a></li><li><a href="#replays">Reconstructing replays</a></li><li><a href="#scaling">Sizing the live policy</a></li><li><a href="#timing">Nine ticks to react</a></li><li><a href="#grenades">Purchases after RL</a></li><li><a href="#rounds">How the rounds ended</a></li></ul></nav></details>
+      <nav class="syte-index" aria-label="Article sections"><h2>In this article</h2><ul><li><a href="#architecture">Tick encoder</a></li><li><a href="#action-decoder">Action decoder</a></li><li><a href="#pretraining-sweep">Scaling laws and IsoFLOPs</a></li><li><a href="#distillation">Distillation</a></li><li><a href="#rollouts">RL rollouts and PPO</a></li><li><a href="#value-network">Value network</a></li><li><a href="#reward-design">Rewards and regularization</a></li><li><a href="#benchmarks">Frozen-policy benchmarks</a></li><li><a href="#match-notes">Playing against Syte</a></li></ul></nav>
+      <details class="syte-mobile-index"><summary>In this article</summary><nav aria-label="Article sections"><ul><li><a href="#architecture">Tick encoder</a></li><li><a href="#action-decoder">Action decoder</a></li><li><a href="#pretraining-sweep">Scaling laws and IsoFLOPs</a></li><li><a href="#distillation">Distillation</a></li><li><a href="#rollouts">RL rollouts and PPO</a></li><li><a href="#value-network">Value network</a></li><li><a href="#reward-design">Rewards and regularization</a></li><li><a href="#benchmarks">Frozen-policy benchmarks</a></li><li><a href="#match-notes">Playing against Syte</a></li></ul></nav></details>
       <article class="syte-story" aria-labelledby="article-title">
-<p class="opening">Every two ticks, Syte reads the last four seconds of play from one player’s seat and proposes the next quarter-second of controls. In a five-player match, one GPU does this for all five seats.</p>
+<p class="opening">Syte learns from a professional player’s view of a match. At deployment, five copies share one GPU, each sampling its own keyboard and mouse inputs. At 64 Hz, the server needs a control every 15.625 milliseconds. We trained the network to plan ahead so the game could keep running while it decoded.</p>
 
 <h2 id="architecture">Encoding a player’s history</h2>
-<p>Each tick contributes one row to the 80M policy’s history. Of its 613 numeric inputs, 197 describe the player and their surroundings, 44 describe each of the nine other players, and 20 describe the game and map. We embed each of those nine players with the same small network. We take the mean and maximum over living teammates, do the same for opponents, and keep two more vectors for the visible opponents’ mean and the nearest known opponent. That lets us represent the other players even when several of their slots are empty.</p>
-<p>We concatenate those six vectors with the player’s own features, the round state, and their previous controls, then project down to 768 values. A live batch of <var>B</var> players gives the backbone a tensor of shape <code>[B, 251, 768]</code>, about 3.9 seconds per player. Ten causal Transformer blocks process that history. In each block, twelve query heads share two key/value heads, with 64 channels per head. We RMS-normalize queries and keys before applying rotary positions, gate the attention output with a learned sigmoid, and use a 2,240-wide SwiGLU feed-forward layer. Five auxiliary heads read the backbone directly for enemy-location estimates, plant or defuse predictions, purchases, drops, and pings. <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/syte_native.py#L413">Tick encoder</a> and <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/config.json">80M configuration</a>.</p>
+<p id="replays">A professional replay records every player, including opponents behind walls. We traced sightlines from the player’s eyes to opponents’ heads and chests, checking whether walls or smoke blocked the view. A teammate who kept an opponent in sight for 24 consecutive ticks supplied a coarse radar position. An audible footstep supplied a direction and distance. If the opponent was out of sight, the sound carried no identity.</p>
+<p>Each tick gives the 80M policy 613 numeric inputs from one player’s perspective. There are 197 for that player and their surroundings, 44 for each of the other nine players, and 20 for the round and map. The same network embeds each of the nine players’ features and weapon ID. We take the mean and maximum over living teammates and over living opponents. We also keep the mean over visible opponents and the vector for the nearest opponent whose position the player knows. Pooling gives the backbone a fixed-size input as the number of living players changes.</p>
+<p>We combine these summaries with the player’s own features, the round state, and their previous controls to get one 768-dimensional vector per tick. With a full history, a live batch of <var>B</var> players enters the backbone as <code>[B, 251, 768]</code>, with about 3.9 seconds of history per player. Each of the ten causal Transformer blocks has twelve query heads and two key/value heads, all 64 channels wide. We apply RMS normalization to queries and keys before rotary position encoding, gate the attention output with a learned sigmoid, and use a 2,240-wide SwiGLU feed-forward layer. Five auxiliary heads read the backbone states to predict enemy locations, plants or defuses, purchases, drops, and pings. <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/syte_native.py#L413">Tick encoder</a> and <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/config.json">80M configuration</a>.</p>
 <figure class="syte-code"><figcaption>Grouped-query attention in the 80M backbone. On a window of real ticks, each group of six query heads shares one set of keys and values. <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/syte_native.py#L353">Attention.forward</a></figcaption>
 <pre tabindex="0" aria-label="PyTorch backbone attention"><code class="language-python"><span class="py-key">import</span> torch.nn.functional <span class="py-key">as</span> F
 <span class="py-key">from</span> syte_native <span class="py-key">import</span> rope
@@ -98,20 +99,28 @@
     )
     y = y.transpose(<span class="py-num">1</span>, <span class="py-num">2</span>).reshape_as(x)
     <span class="py-key">return</span> att.o(y * att.g(x).sigmoid())</code></pre></figure>
+<details class="syte-fit-card syte-fit-functions"><summary>Which replay actions did the player choose?</summary>
+<p>In a Dust2 drill, our 100M policy held the plant button for 200 ticks, drew its rifle, and cancelled the plant. On its next attempt it finished planting, and the game drew the rifle automatically. Our parser had given both events the same weapon-switch label. Predicting the automatic switch a few ticks early was enough to interrupt the plant.</p>
+<p>We checked 40 professional Dust2 recordings. The game itself triggered 7.6% of the 465,654 events labeled as switches. Blocking switches during a plant improved completion in the drill. In 120 full games the rule would have intervened only seven times, so we left it off.</p></details>
+
 <h2 id="action-decoder">Decoding a plan from queued actions</h2>
-<p>A training window contains 256 ticks. We run the backbone once and start several 16-tick plans at different points in that window. Call the last observed tick for a plan its <em>anchor</em>. If a plan starts at tick 128, even its sixteenth prediction can only use observations through tick 128. Both decoder blocks use causal self-attention over the actions in the plan. Between the two blocks, a cross-attention layer reads the backbone through the anchor. Its mask gives every action in the same plan the same cutoff.</p>
+<p>In training, one backbone pass encodes 256 ticks. We can start a 16-tick plan at several points in that window. We call the last observed tick for each plan its <em>anchor</em>. For an anchor at tick 128, the decoder predicts controls for ticks 129 through 144 using observations through 128. Two decoder blocks apply causal self-attention to the controls within a plan. A cross-attention layer between them reads the encoded player history. It masks out observations after the anchor for every prediction in the plan.</p>
 <figure class="syte-code">
   <figcaption>Which history rows each plan can read. <code>anchors</code> holds one tick index per plan and <code>real</code> marks the unpadded history rows. <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/syte_native.py#L713">HistoryAttention.forward</a></figcaption>
-  <pre tabindex="0" aria-label="PyTorch history attention mask"><code class="language-python"><span class="py-key">def</span> history_mask(anchors, real, horizon=<span class="py-num">16</span>):
+  <pre tabindex="0" aria-label="PyTorch history attention mask"><code class="language-python"><span class="py-key">import</span> torch
+
+<span class="py-key">def</span> history_mask(anchors, real, horizon=<span class="py-num">16</span>):
     ticks = torch.arange(real.size(<span class="py-num">1</span>), device=real.device)
     visible = (ticks &lt;= anchors[..., <span class="py-key">None</span>]) &amp; real[:, <span class="py-key">None</span>, :]
     <span class="py-comment"># One query per action offset in each plan.</span>
     <span class="py-key">return</span> visible.repeat_interleave(horizon, dim=<span class="py-num">1</span>)[:, <span class="py-key">None</span>]</code></pre>
 </figure>
-<p>At inference there is one anchor, the latest observation. The server has already queued eight actions. To predict the ninth, we prefill the decoder input with the last observed control followed by those eight committed controls. Each decoder input combines its control embedding, its offset in the plan, and a projection of the backbone state at the anchor. The decoder is 384 values wide and uses six query heads and two key/value heads for self-attention.</p>
+<p>During a match, the latest observation is the anchor. Eight future controls are already committed. To predict the ninth, we give the decoder the last observed control followed by the eight committed ones. Each input combines a control embedding, a learned embedding for its offset in the plan, and a projection of the backbone state at the anchor. The decoder has a width of 384, with six query heads and two key/value heads for self-attention.</p>
 <figure class="syte-code">
   <figcaption>The first new action in a live plan. <code>last</code> holds the observed control and <code>queued</code> holds eight future controls. The decoder returns nine hidden states. The last one predicts the action at <var>t</var> + 9. <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/syte_native.py#L861">JointPolicy.generate</a></figcaption>
-  <pre tabindex="0" aria-label="PyTorch action decoder prefix"><code class="language-python">history = policy.backbone(obs)
+  <pre tabindex="0" aria-label="PyTorch action decoder prefix"><code class="language-python"><span class="py-key">import</span> torch
+
+history = policy.backbone(obs)
 anchor = torch.full_like(last[<span class="py-str">"move"</span>][:, <span class="py-key">None</span>], history.size(<span class="py-num">1</span>) - <span class="py-num">1</span>)
 inputs = {}
 <span class="py-key">for</span> key <span class="py-key">in</span> (<span class="py-str">"move"</span>, <span class="py-str">"btn"</span>, <span class="py-str">"yaw"</span>, <span class="py-str">"pitch"</span>, <span class="py-str">"switch"</span>):
@@ -121,13 +130,60 @@ inputs = {}
 states = policy.decoder(history, anchor, inputs, obs[<span class="py-str">"real"</span>])
 action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<span class="py-num">1</span>], aim_temperature=<span class="py-num">0.9</span>)</code></pre>
 </figure>
-<p>Within a tick, we sample movement first, then seven button bits conditioned on that movement. Their values condition the horizontal mouse turn, which conditions the vertical turn, and the final choice is a weapon switch. We append the sampled control and run the small decoder again for each remaining offset through tick 16, reusing the same backbone history. The queued mouse turns retain their original continuous values when played, even though the decoder reads their discrete categories. The server checks for a fresher plan every two ticks. <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/syte_native.py#L650">Controller head</a>.</p>
+<p>The decoder also has an order <em>within</em> each tick. Write the controls as <var>a</var> = (movement, buttons, yaw, pitch, weapon switch). Given decoder state <var>z</var>, the head for group <var>j</var> sees the choices already made for groups 1 through <var>j</var> − 1.</p>
+<div class="syte-fit-equation"><math display="block" aria-label="The probability of the controls for one tick, given decoder state z, is the product over five groups of the conditional probability of that group given z and all earlier groups."><mi>P</mi><mo>(</mo><mi>a</mi><mo>∣</mo><mi>z</mi><mo>)</mo><mo>=</mo><munderover><mo>∏</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mn>5</mn></munderover><mi>P</mi><mo>(</mo><msub><mi>a</mi><mi>j</mi></msub><mo>∣</mo><mi>z</mi><mo>,</mo><msub><mi>a</mi><mrow><mo>&lt;</mo><mi>j</mi></mrow></msub><mo>)</mo><mo>.</mo></math></div>
+<p>For example, a player can move sideways, jump, and turn the mouse in the same tick. We sample the movement first. Given that movement, the seven buttons are independent Bernoulli draws, so several can be pressed together. The yaw prediction sees both movement and buttons. Pitch also sees the sampled yaw, and the weapon switch sees all four earlier groups. We append the resulting control to the decoder input and repeat through tick 16, reusing the same backbone states. The decoder reads queued mouse turns as discrete categories. The server plays their original continuous values and requests a new plan every two ticks. <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/syte_native.py#L650">Controller head</a>.</p>
 
-<h2 id="pretraining-sweep">The pretraining sweep</h2>
-<p>A training window contains many decisions. The Transformer reads the history once, and the decoder predicts overlapping sequences of future controls. That makes the number of action targets a poor proxy for the work each model does. At our shortest GPU-time budget, the 100M model used 7.6 times as many training FLOPs as the 5M model.</p>
-<p>We counted matrix and attention operations in the forward and backward passes for a single replay window, with a multiply and an addition counting as two FLOPs. A run that processes <var>W</var> windows with an <var>N</var>-parameter policy costs</p>
+<h3 class="syte-fit-subhead" id="timing">Why commit eight ticks?</h3>
+<p>We chose the queue length in an earlier timing experiment with a recurrent decoder. On a T4 GPU, committing four ticks gave us 62.5 ms to decode the next twelve. The median decode took 72 ms. The server discarded late plans, so only 1.5% of eligible ticks received a fresh model action on time. With eight ticks committed, coverage rose to 99.8%.</p>
+<figure class="syte-queue" aria-labelledby="queue-heading">
+  <figcaption id="queue-heading">When can Syte change its next action?</figcaption>
+  <p class="queue-intro">An opponent appears at tick <var>t</var>. Syte plays with eight ticks already committed. Compare that with the four-tick trial.</p>
+  <fieldset class="queue-controls">
+    <legend class="queue-sr">Choose how many actions are already committed</legend>
+    <input class="queue-radio" type="radio" name="syte-prefix" id="queue-p8" aria-describedby="queue-summary-p8" checked>
+    <label class="queue-choice" for="queue-p8"><b>8</b> queued ticks</label>
+    <input class="queue-radio" type="radio" name="syte-prefix" id="queue-p4" aria-describedby="queue-summary-p4">
+    <label class="queue-choice" for="queue-p4"><b>4</b> queued ticks</label>
+    <div class="queue-plot" aria-hidden="true">
+      <p class="queue-axis">Ticks after observation <var>t</var></p>
+      <ol class="queue-ticks">
+        <li>1</li><li>2</li><li>3</li><li>4</li>
+        <li>5</li><li>6</li><li>7</li><li>8</li>
+        <li>9</li><li>10</li><li>11</li><li>12</li>
+        <li>13</li><li>14</li><li>15</li><li>16</li>
+      </ol>
+      <div class="queue-key">
+        <span><i class="queue-solid"></i>Committed</span>
+        <span><i class="queue-first"></i>First new action</span>
+        <span><i class="queue-later"></i>Later predictions</span>
+      </div>
+    </div>
+    <div class="queue-results" aria-live="polite">
+      <div class="queue-state queue-state-p8" id="queue-summary-p8">
+        <dl class="queue-metrics">
+          <div><dt>First possible change</dt><dd><var>t</var> + 9 <small>141 ms</small></dd></div>
+          <div><dt>On-time actions on T4</dt><dd>99.8%</dd></div>
+        </dl>
+        <p>The plan keeps ticks 1 through 8 and predicts ticks 9 through 16. Syte requests a new plan every two ticks, so later predictions can change before they play.</p>
+      </div>
+      <div class="queue-state queue-state-p4" id="queue-summary-p4">
+        <dl class="queue-metrics">
+          <div><dt>First possible change</dt><dd><var>t</var> + 5 <small>78 ms</small></dd></div>
+          <div><dt>On-time actions on T4</dt><dd>1.5%</dd></div>
+        </dl>
+        <p>The plan keeps ticks 1 through 4 and predicts ticks 5 through 16. The server can replace later predictions when it gets a fresh plan.</p>
+      </div>
+    </div>
+  </fieldset>
+  <p class="queue-method">Coverage counts eligible server ticks with an on-time model action. Both trials used the same weights and seed at 64 Hz.</p>
+</figure>
+
+<h2 id="pretraining-sweep"><span id="scaling">The pretraining sweep</span></h2>
+<p>One backbone pass supports several overlapping plans, so two runs that process the same number of action targets can do different amounts of work. GPU hours also vary in how much model computation they buy. In our shortest timed runs, the 100M model used 7.6 times as many training FLOPs as the 5M model.</p>
+<p>We counted the forward and backward matrix and attention operations for one window, counting a multiply and an addition as two FLOPs. Let <var>F</var><sub>window</sub>(<var>N</var>) be that cost for a policy with <var>N</var> parameters. A run that processes <var>W</var> windows uses</p>
 <div class="syte-fit-equation"><math display="block" aria-label="Training compute equals windows processed times the training FLOPs per window at model size N"><msub><mi>C</mi><mtext>run</mtext></msub><mo>=</mo><mi>W</mi><mo>·</mo><msub><mi>F</mi><mtext>window</mtext></msub><mo>(</mo><mi>N</mi><mo>)</mo><mo>.</mo></math></div>
-<p>We split 2,430 professional match recordings into 2,178 for training, 121 for validation, and 131 for testing. On that fixed training set we ran twelve model sizes at seven reference GPU-time budgets. The table shows the mean held-out action negative log-likelihood (NLL) for every combination we ran. Lower values mean the policy assigned more probability to the controls the player actually used.</p>
+<p>We split 2,430 professional match recordings from ten maps into 2,178 for training, 121 for validation, and 131 for testing. We tried twelve sizes from 5M to 300M parameters across seven GPU-time budgets. The grid shows the mean held-out action negative log-likelihood (NLL) for each completed combination. A lower loss means the model put more probability on the controls the professional used.</p>
 <figure class="syte-fit-card syte-fit-grid" aria-labelledby="syte-fit-grid-title">
 <h3 id="syte-fit-grid-title">Measured loss across the pretraining grid</h3>
 <div class="syte-fit-scroll" tabindex="0" role="region" aria-label="Scrollable table of measured losses">
@@ -151,7 +207,7 @@ action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<s
 </tbody></table></div>
 <figcaption>71 runs filled 44 of the 84 cells. Each measured cell averages one or two seeds. Outlines mark the lowest measured loss in each column. A dot marks a combination with no completed run.</figcaption>
 </figure>
-<p>To compare policies at equal compute, we fitted a thin-plate spline to the measured losses as a function of log parameter count and log model FLOPs. An IsoFLOP curve is a slice through this surface at one compute budget. Moving right along a slice spends more FLOPs on each window and leaves fewer windows to train on.</p>
+<p>To compare policies at equal compute, we fitted a thin-plate spline to the measured losses as a function of log parameter count and log training FLOPs. Each IsoFLOP curve cuts through that surface at a fixed compute budget. Moving right spends more FLOPs per replay window, so a larger model can see fewer windows. At 5 × 10<sup>17</sup> FLOPs the fitted minimum was near 64M parameters. Doubling the budget shifted the minimum to 143M, and doubling it again shifted it to 280M.</p>
 <figure class="syte-fit-card syte-fit-slices" aria-labelledby="syte-fit-slice-title">
 <h3 id="syte-fit-slice-title">Held-out loss at fixed compute</h3>
 <fieldset class="sf-picker"><legend>Training compute in model FLOPs</legend>
@@ -215,7 +271,7 @@ action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<s
 <p class="sf-readout sf-c6" id="syte-fit-s6"><strong>299.64M parameters at the upper edge</strong><span>Held-out NLL 1.317807</span></p>
 <p class="sf-readout sf-c7" id="syte-fit-s7"><strong>299.64M parameters at the upper edge</strong><span>Held-out NLL 1.335170</span></p>
 </div></fieldset>
-<figcaption>Each line ends at the range of sizes the sweep covers at its budget. A solid dot marks an interior minimum. At the two highest budgets, loss is still falling at the largest size we tested, marked with an open circle.</figcaption>
+<figcaption>Each line covers the range of model sizes supported by the sweep at that budget. A solid dot marks an interior minimum. At the two highest budgets, loss is still falling at the largest size we tested, marked with an open circle.</figcaption>
 <details class="sf-details"><summary>Fitted minima at all eight budgets</summary><div class="syte-fit-scroll" tabindex="0" role="region" aria-label="Scrollable table of fitted minima"><table><caption>Minima of the fitted IsoFLOP curves</caption><thead><tr><th scope="col">Model FLOPs</th><th scope="col">Parameters</th><th scope="col">Action NLL</th><th scope="col">Location</th></tr></thead><tbody>
 <tr><th scope="row">5 × 10¹⁶</th><td>12.91M</td><td>1.348620</td><td>Interior</td></tr>
 <tr><th scope="row">10¹⁷</th><td>18.38M</td><td>1.336258</td><td>Interior</td></tr>
@@ -227,27 +283,28 @@ action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<s
 <tr><th scope="row">8 × 10¹⁸</th><td>299.64M</td><td>1.335170</td><td>Upper edge</td></tr>
 </tbody></table></div></details></figure>
 <h3 class="syte-fit-subhead" id="scaling-horizons">When another pass through the replays hurts</h3>
-<p>At 80M parameters, increasing training from 2.86B to 5.72B action targets raised validation NLL from 1.3131 to 1.3255. We were revisiting the same pool of matches. A target counts each time it appears in an overlapping plan or on a later pass through the data.</p>
-<p>We fitted two loss functions to choose how many targets to spend on each model. Both have a power-law term for size and another for targets. Fit A used all 44 measured cells and added a penalty that could capture overfitting. Fit B used the 26 cells in the four shortest budgets and assumed further training would continue to help. When we held out the longest budget and refitted A, its prediction error on that budget was 0.0033 NLL (RMSE), compared with 0.0374 for B.</p>
+<p>More training sometimes hurt. At 80M parameters, doubling the number of action targets from 2.86B to 5.72B raised validation NLL from 1.3131 to 1.3255. These extra targets came from the same pool of matches. We count a recorded action each time it appears in an overlapping plan or in another pass through the data.</p>
+<p>To choose a training horizon, we fitted two loss functions with terms for model size and number of targets. Fit A used all 44 measured cells and allowed validation loss to rise with further training. Fit B used the 26 cells from the four shortest budgets and assumed further training would keep lowering loss. To test that assumption, we held out the longest budget and refitted A. On that budget A’s root mean squared prediction error was 0.0033 NLL, compared with 0.0374 for B.</p>
 <details class="syte-fit-card syte-fit-functions">
 <summary>Fitted loss equations</summary>
 <p>In both equations, <var>n</var> is the number of parameters in hundreds of millions and <var>d</var> is the number of valid action targets in billions.</p>
 <div class="sf-math-scroll"><math display="block" aria-label="Fit A is 1.263584 plus 0.0055823 over n to the 0.704768, plus 0.0518632 over d to the 0.345892, plus 0.0115179 times h of d squared."><mtable columnalign="right left" rowspacing=".25em" columnspacing=".22em"><mtr><mtd><msub><mi>L</mi><mi>A</mi></msub><mo>(</mo><mi>n</mi><mo>,</mo><mi>d</mi><mo>)</mo></mtd><mtd><mo>=</mo><mn>1.263584</mn><mo>+</mo><mfrac><mn>0.0055823</mn><msup><mi>n</mi><mn>0.704768</mn></msup></mfrac></mtd></mtr><mtr><mtd></mtd><mtd><mo>+</mo><mfrac><mn>0.0518632</mn><msup><mi>d</mi><mn>0.345892</mn></msup></mfrac><mo>+</mo><mn>0.0115179</mn><msup><mrow><mi>h</mi><mo>(</mo><mi>d</mi><mo>)</mo></mrow><mn>2</mn></msup><mo>.</mo></mtd></mtr></mtable></math></div>
 <p>The penalty is zero until 1.152424B targets. Together with the decreasing data term, it puts the minimum of Fit A at 2.104B targets for a fixed model size.</p>
 <div class="sf-math-scroll"><math display="block" aria-label="The hinge is the greater of zero and the natural logarithm of d over 1.152424"><mi>h</mi><mo>(</mo><mi>d</mi><mo>)</mo><mo>=</mo><mi>max</mi><mo>(</mo><mn>0</mn><mo>,</mo><mi>ln</mi><mfrac><mi>d</mi><mn>1.152424</mn></mfrac><mo>)</mo><mo>.</mo></math></div>
-<p>Fit B keeps both terms decreasing throughout training.</p>
+<p>Fit B’s data term keeps falling as the model sees more targets.</p>
 <div class="sf-math-scroll"><math display="block" aria-label="Fit B is 1.300221 plus 0.0072088 over n to the 0.636396, plus 0.0136416 over d to the 0.936500."><mtable columnalign="right left" rowspacing=".25em" columnspacing=".22em"><mtr><mtd><msub><mi>L</mi><mi>B</mi></msub><mo>(</mo><mi>n</mi><mo>,</mo><mi>d</mi><mo>)</mo></mtd><mtd><mo>=</mo><mn>1.300221</mn><mo>+</mo><mfrac><mn>0.0072088</mn><msup><mi>n</mi><mn>0.636396</mn></msup></mfrac></mtd></mtr><mtr><mtd></mtd><mtd><mo>+</mo><mfrac><mn>0.0136416</mn><msup><mi>d</mi><mn>0.936500</mn></msup></mfrac><mo>.</mo></mtd></mtr></mtable></math></div>
 </details>
+<p>For each candidate size <var>N</var>, we estimated the FLOPs per valid action target, <var>κ</var>(<var>N</var>), from completed runs. At a compute budget <var>C</var>, the number of targets <var>D</var> we can afford is</p>
 <div class="syte-fit-equation"><math display="block" aria-label="For a compute budget C, the number of training targets D equals C divided by the measured FLOPs per target at size N"><mi>D</mi><mo>=</mo><mfrac><mi>C</mi><mrow><mi>κ</mi><mo>(</mo><mi>N</mi><mo>)</mo></mrow></mfrac><mo>.</mo></math></div>
-<p>Here <var>κ</var>(<var>N</var>) is the measured FLOPs per valid action target at size <var>N</var>. At a fixed budget <var>C</var>, this gives the training horizon for each candidate. We evaluated the two fits at those horizons to choose our pretraining sizes.</p>
-<p>Of the sizes we could train, both fits picked 80M at 5 × 10<sup>17</sup> FLOPs. At 10<sup>18</sup> FLOPs, Fit A favored 160M and Fit B favored 100M. At 2 × 10<sup>18</sup> FLOPs, they favored 300M and 160M, respectively. We then timed the models on the hardware we wanted to play on. On one G4, we requested a fresh plan every 12.5 ms, faster than the live server. After warmup the 300M missed all 960 deadlines. At 100M, the 99th percentile was 12.20 ms and four plans were late. We trained 80M, 100M, and 160M policies at the three budgets. Live games gave the 80M policy enough time to run five players on one GPU.</p>
+<p>We used each fit to predict loss for that size and target count. Among the candidate sizes, both fits favored 80M at 5 × 10<sup>17</sup> FLOPs. At 10<sup>18</sup> FLOPs, A favored 160M and B favored 100M. At 2 × 10<sup>18</sup> FLOPs, they favored 300M and 160M. We also needed to run these models in real time. On a single G4 GPU we asked each model for a fresh plan every 12.5 ms, an 80 Hz stress test. After warmup, the 300M model missed all 960 deadlines. The 100M model missed four, with a 99th-percentile planning time of 12.20 ms. We chose 80M, 100M, and 160M for the three budgets. In a live match we replan every two ticks at 64 Hz, which let five copies of the 80M policy share one GPU.</p>
 
 <h2 id="distillation">Distilling the action distribution</h2>
-<p>Our older 280M policy assigned more probability to the professionals’ actions than any of the three new models. We used it as a teacher. A replay gives us one mouse turn at each tick. The teacher assigns probabilities to 41 horizontal turn bins and 33 vertical turn bins, conditional on the same history and preceding controls. That gives the student information about nearby angles even on a tick when the professional held still.</p>
-<p>We trained each student against both targets. The hard loss is the negative log-likelihood of the recorded controls. For the soft loss we divided the teacher and student logits by temperature <var>T</var>, computed KL in the teacher-to-student direction, and averaged over valid offsets. The action loss was</p>
+<p>An older 280M policy still predicted the professionals’ controls better than any of our three new models. Its predictions gave us a second training target. At a tick when the professional held the mouse still, the replay records only that choice. The teacher also tells us how much probability it assigned to nearby turns, across 41 horizontal bins and 33 vertical bins.</p>
+<p>During training, teacher and student see the recorded prefix of the plan and the recorded choices for the preceding groups within each tick. The hard loss <var>L</var><sub>replay</sub> sums the negative log-probabilities of the four recorded categorical actions and the mean binary cross-entropy over the seven buttons, then averages over valid target ticks. The soft loss compares the two models under those same recorded conditions.</p>
+<p>For each head we divide both models’ logits by a temperature <var>T</var> before converting them to probabilities. We compute the Kullback–Leibler divergence from teacher to student. Let <var>D̄</var> be the mean divergence over valid target ticks after combining the heads, and <var>α</var> the weight on distillation. Then the student’s action loss is</p>
 <div class="syte-fit-equation"><math display="block" aria-label="Action loss equals one minus alpha times the replay loss, plus alpha times T squared times the mean teacher-to-student divergence"><msub><mi>L</mi><mtext>act</mtext></msub><mo>=</mo><mrow><mo>(</mo><mn>1</mn><mo>−</mo><mi>α</mi><mo>)</mo><msub><mi>L</mi><mtext>replay</mtext></msub></mrow><mo>+</mo><mrow><mi>α</mi><msup><mi>T</mi><mn>2</mn></msup><mover><mi>D</mi><mo>¯</mo></mover></mrow><mo>.</mo></math></div>
-<p>At each offset we summed four categorical divergences, for movement, yaw, pitch, and weapon switch. Buttons can be pressed together. For that head we added the mean of seven Bernoulli divergences, one per button. The final 80M distillation run used <var>α</var> = 0.5 and <var>T</var> = 2. The auxiliary heads still learned from replay labels.</p>
-<figure class="syte-code"><figcaption>Teacher-to-student KL for one batch of 16-tick plans. The teacher is frozen. The mask excludes padded targets from both the sum and the count.</figcaption>
+<p>To combine the heads at one tick, we sum the categorical divergences for movement, yaw, pitch, and weapon switch and add the mean of seven Bernoulli divergences for the buttons. Every valid offset in the 16-tick plan has equal weight. The final 80M run used <var>α</var> = 0.5 and <var>T</var> = 2. The auxiliary heads kept their own supervised replay losses.</p>
+<figure class="syte-code"><figcaption>The code returns the temperature-scaled soft term T²D̄ for one batch of plans. We detach the teacher’s logits and average only over valid target ticks.</figcaption>
 <pre tabindex="0" aria-label="PyTorch action distillation loss"><code class="language-python"><span class="py-key">import</span> torch.nn.functional <span class="py-key">as</span> F
 
 <span class="py-key">def</span> action_kl(student, teacher, valid, T=<span class="py-num">2.0</span>):
@@ -265,23 +322,25 @@ action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<s
                              log_target=<span class="py-key">True</span>, reduction=<span class="py-str">"none"</span>)
         kl = kl + per_class.sum(-<span class="py-num">1</span>)
     <span class="py-key">return</span> T**<span class="py-num">2</span> * (kl * valid).sum() / valid.sum().clamp_min(<span class="py-num">1</span>)</code></pre></figure>
-<p>After lower-rate continuation and a sweep of distillation settings, the 100M and 160M students both beat the teacher’s held-out NLL of 1.308377. In the early runs, movement with no opponent in view accounted for 71–87% of the improvement. Only twelve of the 4,096 validation windows contained a plant action and four contained a defuse. We needed a way to tell whether another round of training improved play in those situations.</p>
+<p>We continued pretraining at a lower learning rate, then tried 30 distillation settings and ran follow-up experiments. The 100M and 160M students both improved on the teacher’s held-out action NLL of 1.308377. In the early runs, 71–87% of the drop in loss came from movement when no enemy was visible. Of 4,096 validation windows, twelve contained a plant action and four contained a defuse. An improvement on that validation set told us little about those rarer decisions.</p>
 <figure class="syte-data"><figcaption>Predicting the next action on held-out replays</figcaption>
 <div class="table-scroll" role="region" tabindex="0" aria-label="Student action loss by training stage"><table>
 <thead><tr><th scope="col">Policy</th><th scope="col">After pretraining</th><th scope="col">After the initial distillation sweep</th></tr></thead>
 <tbody><tr><th scope="row">80M</th><td>1.315333</td><td>1.310376</td></tr><tr><th scope="row">100M</th><td>1.313579</td><td>1.306847</td></tr><tr><th scope="row">160M</th><td>1.315295</td><td>1.303819</td></tr></tbody></table></div></figure>
-<p>We scored 2,336 replay views centered on five kinds of events, giving combat, bomb play, utility, economy, and navigation equal weight. For checkpoint selection we used 0.8 times the event NLL on winners plus 0.2 times the event NLL across both sides. Training on both sides improved the winning-side metric at all three sizes. At 100M, it went from 1.662350 with winners alone to 1.661490 with both sides.</p>
-<p>Three rounds of ensemble distillation led to a final pass of 500M action targets at constant learning rate and 100M in decay. The 160M student reached the lowest event score, 1.653195. At 100M the newer student had lower event loss, but the earlier one led on 53 scorecard measures and trailed on 24 when we tested each checkpoint in 40 Dust2 games. We released the earlier 100M and the newer 160M. The 80M checkpoint we took into RL had ordinary action NLL 1.311583 and event selection score 1.658564 after 5.726B cumulative action targets. <a href="https://www.frisson-labs.com/syte#scaling-laws-and-pre-training">Distillation experiments</a> and <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/provenance.json">80M checkpoint lineage</a>.</p>
+<p>We built a validation set of 2,336 replay views that gave combat, bomb play, utility, economy, and navigation 20% of the score each. In <a href="/articles/faynt/">Faynt</a>, emphasizing winners’ replays had helped in one-on-one Melee. For Syte, training on both teams improved predictions of winning players’ actions at all three sizes. At 100M, the winning-side event NLL was 1.662350 with winners alone and 1.661490 with both teams. To select checkpoints, we weighted the winning-side event NLL at 80% and the all-outcome event NLL at 20%.</p>
+<p>After three rounds of ensemble distillation, we trained for another 500M action targets at constant learning rate and 100M with learning-rate decay. The 160M student had the lowest event selection score, 1.653195. For the 100M students, the event score favored the newer checkpoint. We tested each checkpoint in 40 Dust2 games, and the earlier one led on 53 scorecard measures while the newer one led on 24. We released the earlier 100M and the newer 160M. The 80M checkpoint we took into reinforcement learning had seen 5.726B action targets. Its ordinary action NLL was 1.311583 and its event selection score was 1.658564. <a href="https://www.frisson-labs.com/syte#scaling-laws-and-pre-training">Distillation experiments</a> and <a href="https://huggingface.co/frisson-labs/Syte-80M/blob/c4ec838e80be2d082501f960ad02559d38a3267d/provenance.json">80M checkpoint lineage</a>.</p>
 
 <h2 id="rollouts">Tracing a rollout back to its policy</h2>
-<p>We started all 143 reinforcement learning experiments from the same distilled 80M policy. Five copies could play an entire team, each reading its own observation and sampling its own controls. Over 10,565 games we made 6,762 learner updates. We trained on the parts of a round when the player was alive, freeze time had ended, and the outcome was still undecided. <a href="https://www.frisson-labs.com/syte#rl-experiments">Reinforcement learning experiments</a>.</p>
-<p>Suppose a player sees an opponent at tick <var>t</var> and its shot connects at <var>t</var> + 3. Its new plan could first change a control at <var>t</var> + 9. The earlier plan supplied the shot. We kept the originating plan and offset for each control the server executed. When a newer plan replaced the last six actions of an eight-action proposal, the first two actions were the ones that counted toward the policy gradient.</p>
-<figure class="syte-code"><figcaption>Reconstructing one player’s executed actions from two rollout logs</figcaption><pre tabindex="0"><code class="language-python"><span class="py-key">import</span> torch
+<p>We ran 143 reinforcement learning experiments from the same distilled 80M policy. Five copies could play as a team, each sampling controls from its own view of the game. Across 10,565 games we made 6,762 learner updates. A plan qualified for training when its first new action fell in a live, undecided round and the player was still alive. <a href="https://www.frisson-labs.com/syte#rl-experiments">Reinforcement learning experiments</a>.</p>
+<p>Suppose a player sees an opponent at tick <var>t</var> and its shot connects three ticks later. The plan produced at <var>t</var> can first affect tick <var>t</var> + 9. To find the plan responsible for the shot, we looked up the source tick recorded alongside each control the server sent. Suppose the plan from tick 100 supplies ticks 109 and 110. If a plan from tick 102 supplies tick 111, the earlier plan gets credit for offsets 0 and 1 and the new one for offset 0.</p>
+<figure class="syte-code"><figcaption>Reconstructing a player’s executed actions from the plan and tick logs</figcaption><pre tabindex="0"><code class="language-python"><span class="py-key">import</span> torch
 
 <span class="py-key">def</span> executed_offsets(plans, ticks):
     <span class="py-comment"># One player's plans, in recorder order. Keep the last accepted entry</span>
     <span class="py-comment"># when two plans use the same observation tick.</span>
-    by_source = {p[<span class="py-str">'source_tick'</span>]: i <span class="py-key">for</span> i, p <span class="py-key">in</span> enumerate(plans) <span class="py-key">if</span> p[<span class="py-str">'accepted'</span>]}
+    by_source = {
+        p[<span class="py-str">'source_tick'</span>]: i <span class="py-key">for</span> i, p <span class="py-key">in</span> enumerate(plans) <span class="py-key">if</span> p[<span class="py-str">'accepted'</span>]
+    }
     played = torch.zeros((len(plans), <span class="py-num">8</span>), dtype=torch.bool)
     <span class="py-key">for</span> tick <span class="py-key">in</span> ticks:
         source = tick[<span class="py-str">'source_tick'</span>]  <span class="py-comment"># Origin recorded by the server</span>
@@ -291,8 +350,10 @@ action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<s
         <span class="py-key">if</span> <span class="py-num">0</span> &lt;= offset &lt; <span class="py-num">8</span>:
             played[by_source[source], offset] = <span class="py-key">True</span>
     <span class="py-key">return</span> played</code></pre></figure>
-<p>For example, the plan from tick 100 supplies ticks 109 and 110. If the plan from tick 102 then supplies tick 111, the first plan keeps offsets 0 and 1 and the second keeps offset 0. When reconstructing the rollout, we also checked the movement, buttons, weapon switch, and continuous mouse turns against what the server sent.</p>
-<p>To update the policy, we scored those same actions again under the new weights. For each plan, we summed the differences in log probability across its executed actions. Exponentiating the sum gives one likelihood ratio for the plan. Our version of proximal policy optimization clipped the <em>log</em> ratio at ±0.05 before exponentiating. With positive advantage, the gain therefore stops increasing at exp(0.05), even if both executed actions became more likely.</p>
+<p>We checked each matched control against the original proposal, including the movement, buttons, weapon switch, and continuous mouse turns. For plan <var>i</var>, let <var>E</var><sub>i</sub> contain the offsets that reached the game. A completely superseded plan contributes no training sample. If the batch contains no executed actions, the learner waits for more data.</p>
+<p>For each offset <var>j</var>, we evaluated the recorded action <var>a</var><sub>i,j</sub> under the behavior policy <var>b</var> that sampled it and the policy <var>θ</var> being updated. Both read the same recorded history and earlier draws, denoted by <var>c</var><sub>i,j</sub>. An action’s log probability adds the terms for movement, the seven buttons, yaw, pitch, and weapon switch. Summing over the executed offsets gives one log likelihood ratio <var>ℓ</var><sub>i</sub> for the plan.</p>
+<div class="syte-fit-equation" role="group" aria-label="Executed log likelihood ratio and clipped PPO gain"><math display="block"><mrow><msub><mi>ℓ</mi><mrow><mi>i</mi></mrow></msub><mo>=</mo><munder><mo>∑</mo><mrow><mrow><mi>j</mi><mo>∈</mo><msub><mi>E</mi><mrow><mi>i</mi></mrow></msub></mrow></mrow></munder><mi mathvariant="normal">log</mi><mfrac><mrow><msub><mi>p</mi><mrow><mi>θ</mi></mrow></msub><mo>(</mo><msub><mi>a</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>∣</mo><msub><mi>c</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>)</mo></mrow><mrow><msub><mi>p</mi><mrow><mi>b</mi></mrow></msub><mo>(</mo><msub><mi>a</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>∣</mo><msub><mi>c</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>)</mo></mrow></mfrac></mrow></math><math display="block"><mrow><msub><mi>ρ</mi><mrow><mi>i</mi></mrow></msub><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>(</mo><msub><mi>ℓ</mi><mrow><mi>i</mi></mrow></msub><mo>)</mo></mrow></mrow></math><math display="block"><mrow><msub><mover><mi>ρ</mi><mo>~</mo></mover><mrow><mi>i</mi></mrow></msub><mo>=</mo><mrow><mi mathvariant="normal">exp</mi><mo>(</mo><mrow><mi mathvariant="normal">clip</mi><mo>(</mo><msub><mi>ℓ</mi><mrow><mi>i</mi></mrow></msub><mo>,</mo><mo>−</mo><mi>ε</mi><mo>,</mo><mi>ε</mi><mo>)</mo></mrow><mo>)</mo></mrow></mrow></math><math display="block"><mrow><msub><mi>J</mi><mrow><mi>i</mi></mrow></msub><mo>=</mo><mrow><mi mathvariant="normal">min</mi><mo>(</mo><msub><mi>ρ</mi><mrow><mi>i</mi></mrow></msub><msub><mi>A</mi><mrow><mi>i</mi></mrow></msub><mo>,</mo><msub><mover><mi>ρ</mi><mo>~</mo></mover><mrow><mi>i</mi></mrow></msub><msub><mi>A</mi><mrow><mi>i</mi></mrow></msub><mo>)</mo></mrow></mrow></math></div>
+<p>Here <var>ρ</var><sub>i</sub> is the likelihood ratio and <var>A</var><sub>i</sub> is the plan’s standardized advantage. We used proximal policy optimization (PPO) with a clip of <var>ε</var> = 0.05 in log space. For a positive advantage, the gain <var>J</var><sub>i</sub> stops increasing when the joint ratio reaches exp(0.05).</p>
 <figure class="syte-code"><figcaption>PyTorch example of the clipped policy-gradient term</figcaption><pre tabindex="0"><code class="language-python"><span class="py-key">import</span> torch
 
 <span class="py-key">def</span> executed_plan_loss(logp_new, logp_behavior, played, advantage):
@@ -301,17 +362,20 @@ action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<s
     log_ratio = change.masked_fill(~played, <span class="py-num">0</span>).sum(dim=<span class="py-num">1</span>)
     ratio = log_ratio.exp()
     bounded = log_ratio.clamp(-<span class="py-num">0.05</span>, <span class="py-num">0.05</span>).exp()
-    gain = torch.minimum(ratio * advantage.detach(), bounded * advantage.detach())
-    <span class="py-key">return</span> -gain[played.any(dim=<span class="py-num">1</span>)].mean()</code></pre></figure>
-<p>Each log probability in the example includes the sampled movement, buttons, mouse deltas, and weapon switch for that tick. The loss takes plans with at least one executed action. To get the advantage for each one, we used a separate value network.</p>
-
+    weight = advantage.detach()
+    gain = torch.minimum(ratio * weight, bounded * weight)
+    eligible = played.any(dim=<span class="py-num">1</span>)
+    <span class="py-key">if</span> <span class="py-key">not</span> eligible.any():
+        <span class="py-key">raise</span> ValueError(<span class="py-str">"No plan supplied an executed action"</span>)
+    <span class="py-key">return</span> -gain[eligible].mean()</code></pre></figure>
 <h2 id="value-network">A value network for changing rewards</h2>
-<p>A round win carries different information for the last player facing five opponents than it does for a team already ahead five to one. The policy had to play from what its player could see and hear. During training the critic could see the server state, including opponents behind walls. We gave it one token per player and one for the round. The player tokens included health, equipment, position, aim, and sightlines. The round token described the clock, the bomb, and both teams. The critic we kept mixed the eleven tokens with three Transformer layers of width 256 and eight attention heads. We read the output at the token for the player whose action we were scoring.</p>
-<p>Our first critic predicted four discounted returns, one each for fights, aim, bomb play, and round outcome. Changing the reward for a defuse changed what the entire bomb output ought to predict. We trained the next critic to predict the quantities before assigning them point values. We counted 32 kinds of events and predicted each at seven horizons. Six used half-lives of 1, 2, 4, 8, 10, and 30 seconds. The seventh counted through the end of the round at full weight.</p>
-<p>Let <var>q</var><sub>j,k</sub> be the quantity recorded at tick <var>k</var> for event type <var>j</var>. For damage the quantity is health points. For a defuse it is one completed defuse. At tick <var>u</var>, head <var>(j,h)</var> estimates the expected discounted quantity below. <var>T</var> is the round’s closing tick, and <var>h</var> is the half-life in seconds at 64 ticks per second.</p>
-<div class="syte-fit-equation" role="group" aria-label="Critic target and value of a reward group"><math display="block"><mrow><msub><mi>Y</mi><mrow><mi>j</mi><mo>,</mo><mi>h</mi></mrow></msub><mo>(</mo><mi>u</mi><mo>)</mo><mo>=</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mi>u</mi></mrow><mi>T</mi></munderover><msup><mn>2</mn><mrow><mo>−</mo><mfrac><mrow><mi>k</mi><mo>−</mo><mi>u</mi></mrow><mrow><mn>64</mn><mi>h</mi></mrow></mfrac></mrow></msup><msub><mi>q</mi><mrow><mi>j</mi><mo>,</mo><mi>k</mi></mrow></msub></mrow></math><math display="block" aria-label="The trained head estimates the expected event return conditional on the server state"><msub><mover><mi>Y</mi><mo>^</mo></mover><mrow><mi>j</mi><mo>,</mo><mi>h</mi></mrow></msub><mo>(</mo><msub><mi>s</mi><mi>u</mi></msub><mo>)</mo><mo>≈</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><msub><mi>Y</mi><mrow><mi>j</mi><mo>,</mo><mi>h</mi></mrow></msub><mo>(</mo><mi>u</mi><mo>)</mo><mo>∣</mo><msub><mi>s</mi><mi>u</mi></msub><mo>]</mo></math><math display="block"><mrow><msub><mi>V</mi><mi>g</mi></msub><mo>(</mo><mi>s</mi><mo>)</mo><mo>=</mo><munder><mo>∑</mo><mrow><mi>j</mi><mo>∈</mo><mi>g</mi></mrow></munder><msub><mi>w</mi><mi>j</mi></msub><msub><mover><mi>Y</mi><mo>^</mo></mover><mrow><mi>j</mi><mo>,</mo><msub><mi>h</mi><mi>g</mi></msub></mrow></msub><mo>(</mo><mi>s</mi><mo>)</mo></mrow></math></div>
-<p>We fitted the 224 outputs against recorded returns using squared error scaled separately for each target. For a half-life of four seconds, an event 256 ticks later gets half its original weight. To change the plant reward, we could multiply the predicted number of plants by the new point value <var>w</var><sub>j</sub> and sum over the group. This let us change the reward function without refitting the critic.</p>
-<figure class="syte-code"><figcaption>Forward pass of the 224-output critic on standardized player and round features. The first token belongs to the player being evaluated. The checkpoint stores a scale, a mean, and a mask for the event targets.</figcaption>
+<p>Winning a round as the last player against five opponents tells us something different from winning with a five-to-one lead. To estimate what a player could already expect when its plan began, we trained a separate critic on the full server state, including opponents hidden from the player. Each of its ten player tokens carried health, equipment, position, aim, and sightlines. An eleventh token described the clock, the bomb, and both teams. We read the token belonging to the player whose plan we were evaluating.</p>
+<p>Our first critic predicted four returns, one each for fights, aim, bomb play, and round outcome. Changing the points for a defuse changed its bomb target. We wanted to reuse the critic across reward experiments, so we trained it to predict quantities in their original units. For example, damage is measured in health points and a completed defuse contributes a count of one.</p>
+<p>Write <var>q</var><sub>j,k</sub> for the quantity of event <var>j</var> at tick <var>k</var>, and <var>T</var> for the round’s closing tick. At tick <var>u</var> the training target <var>Y</var> includes events from <var>u</var> through <var>T</var>. For a half-life of <var>h</var> seconds at 64 Hz, the per-tick discount is <var>γ</var><sub>h</sub> = 2<sup>−1/(64<i>h</i>)</sup>. An event 256 ticks away therefore counts half as much at a four-second half-life. We used half-lives of 1, 2, 4, 8, 10, and 30 seconds, plus an undiscounted horizon with <var>γ</var> = 1.</p>
+<div class="syte-fit-equation" role="group" aria-label="Recorded target, conditional expectation and value of a reward group"><math display="block"><mrow><mrow><msub><mi>Y</mi><mrow><mi>j</mi><mo>,</mo><mi>h</mi></mrow></msub><mo>(</mo><mi>u</mi><mo>)</mo></mrow><mo>=</mo><munderover><mo>∑</mo><mrow><mi>k</mi><mo>=</mo><mi>u</mi></mrow><mi>T</mi></munderover><msup><msub><mi>γ</mi><mrow><mi>h</mi></mrow></msub><mrow><mi>k</mi><mo>−</mo><mi>u</mi></mrow></msup><msub><mi>q</mi><mrow><mi>j</mi><mo>,</mo><mi>k</mi></mrow></msub></mrow></math><math display="block"><mrow><mrow><msub><mover><mi>Y</mi><mo>^</mo></mover><mrow><mi>j</mi><mo>,</mo><mi>h</mi></mrow></msub><mo>(</mo><msub><mi>s</mi><mrow><mi>u</mi></mrow></msub><mo>)</mo></mrow><mo>≈</mo><mi mathvariant="double-struck">E</mi><mo>[</mo><mrow><msub><mi>Y</mi><mrow><mi>j</mi><mo>,</mo><mi>h</mi></mrow></msub><mo>(</mo><mi>u</mi><mo>)</mo></mrow><mo>∣</mo><msub><mi>s</mi><mrow><mi>u</mi></mrow></msub><mo>]</mo></mrow></math><math display="block"><mrow><mrow><msub><mi>V</mi><mrow><mi>g</mi></mrow></msub><mo>(</mo><msub><mi>s</mi><mrow><mi>u</mi></mrow></msub><mo>)</mo></mrow><mo>=</mo><munder><mo>∑</mo><mrow><mrow><mi>j</mi><mo>∈</mo><mi>g</mi></mrow></mrow></munder><msub><mi>w</mi><mrow><mi>j</mi></mrow></msub><mrow><msub><mover><mi>Y</mi><mo>^</mo></mover><mrow><mi>j</mi><mo>,</mo><msub><mi>h</mi><mrow><mi>g</mi></mrow></msub></mrow></msub><mo>(</mo><msub><mi>s</mi><mrow><mi>u</mi></mrow></msub><mo>)</mo></mrow></mrow></math></div>
+<p>Each head estimates the expected quantity conditional on the server state <var>s</var><sub>u</sub>. To get the value <var>V</var><sub>g</sub> of a reward group, we take its half-life <var>h</var><sub>g</sub> and multiply each predicted quantity by the points <var>w</var><sub>j</sub> it earns. We can now change the points for a defuse and recompute the value immediately.</p>
+<p>With 32 quantities and seven horizons, the critic had 224 outputs. We fitted them by squared error with a separate scale for each target. At inference we kept the network’s estimate for the 190 targets that explained more than 1% of the variance on the stopping split. The other 34 used their training means. In the forward pass, <code>stats</code> holds those scales, means, and the mask of retained predictions.</p>
+<figure class="syte-code"><figcaption>Reading 224 expected quantities from standardized player and round features</figcaption>
 <pre tabindex="0" aria-label="PyTorch value network forward pass"><code class="language-python"><span class="py-key">import</span> torch
 
 <span class="py-key">def</span> critic_returns(net, players, categories, present, round_state, stats):
@@ -322,146 +386,90 @@ action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<s
     padding[:, <span class="py-num">0</span>] = <span class="py-key">False</span>
     states = net.body(tokens, src_key_padding_mask=padding)
     prediction = net.head(net.norm(states[:, <span class="py-num">0</span>]))
-    quantities = torch.where(stats[<span class="py-str">"use"</span>], prediction * stats[<span class="py-str">"scale"</span>], stats[<span class="py-str">"mean"</span>])
+    quantities = torch.where(
+        stats[<span class="py-str">"use"</span>], prediction * stats[<span class="py-str">"scale"</span>], stats[<span class="py-str">"mean"</span>]
+    )
     <span class="py-key">return</span> quantities.reshape(-<span class="py-num">1</span>, <span class="py-num">32</span>, <span class="py-num">7</span>)</code></pre></figure>
-<p>At inference we used the network prediction for the 190 targets that explained more than 1% of the variance on the stopping split. For the other 34 we used their training means.</p>
-<p>We ran thirteen critic fits, varying the network size, the mix of benchmark and early RL games, and the number of training passes. The table compares three sizes trained for up to three passes on the same 288 benchmark games and 23 early RL games. All three predicted returns on eight further RL games. The compact critic’s mean <var>R</var><sup>2</sup> fell to 0.056 when we trained it on the early RL games alone.</p>
+<p>We ran thirteen fits, varying model size, training data, and training duration. For the three runs below, each critic saw the same 288 benchmark games and 23 early RL games for up to three passes. Training the smallest critic on the early RL games alone brought its mean held-out <var>R</var><sup>2</sup> down to 0.056.</p>
 <figure class="syte-data"><figcaption>Three architectures for the 224-output critic</figcaption>
 <div class="table-scroll" tabindex="0" role="region" aria-label="Value network architecture comparison"><table><thead><tr><th scope="col">Parameters</th><th scope="col">Width</th><th scope="col">Layers</th><th scope="col">Heads</th><th scope="col">Mean held-out <var>R</var><sup>2</sup></th></tr></thead><tbody>
 <tr><th scope="row">0.88M</th><td>128</td><td>3</td><td>4</td><td>0.125</td></tr>
 <tr><th scope="row">2.40M</th><td>192</td><td>5</td><td>4</td><td>0.125</td></tr>
 <tr><th scope="row">2.65M</th><td>256</td><td>3</td><td>8</td><td>0.129</td></tr>
-</tbody></table></div><p class="data-note">Mean explained variance across the reward settings and groups we tested. We held back a separate eight RL games and 96 benchmark games for early stopping.</p></figure>
-<p>We kept the wider model from a five-pass run. Its mean held-out <var>R</var><sup>2</sup> was 0.131. Under the original rewards it explained 20.8% of the variance in round outcome and 5.9% in fighting returns. The difference matters for credit assignment. A numerical lead already predicts part of a round win before the player takes another action. The critic gave us an estimate of that baseline for each new plan.</p>
-<p>We also checked what happened if we trained a fresh value network on the latest games or fine-tuned the pretrained one as new games arrived. In one diagnostic, 1,600 training steps on a single game gave the fresh critic a fighting-return <var>R</var><sup>2</sup> of 0.97 on that game and −0.20 on twelve other games. In a separate 27-game stream, the frozen critic scored 0.23 on fighting returns in the twelve evaluation games. Ten fine-tuning steps per new game at a learning rate of 0.000003 brought it to 0.22. We kept the pretrained critic frozen for the two main policy runs. <a href="https://www.frisson-labs.com/syte#rl-experiments">Value network in the training study</a>.</p>
-<p>For a plan made at <var>t</var>, we read the critic at <var>t</var> + 8, just before its first new control. Starting at <var>t</var> + 9, we accumulated the rewards until the next plan’s first new control and bootstrapped from the next value estimate. If the plans were <var>d</var> ticks apart, the temporal-difference error for group <var>g</var> was <var>δ</var> = <var>R</var><sub>interval</sub> + <var>γ</var><sup>d</sup><var>V</var><sub>next</sub> − <var>V</var><sub>current</sub>, where <var>R</var><sub>interval</sub> already includes the group’s discount over that interval. We propagated the next plan’s advantage backward with <var>A</var> = <var>δ</var> + (<var>γλ</var>)<sup>d</sup><var>A</var><sub>next</sub>, with <var>λ</var> = 0.99 per tick. At the last plan we used the remaining return minus its value. We added the four group advantages with equal weights. Across the eligible plans in each update, we subtracted the mean of that sum and divided by its standard deviation before computing the policy gradient. <a href="https://huggingface.co/frisson-labs/Syte-80M#training">Released training settings</a>.</p>
-
+</tbody></table></div><p class="data-note">The scores average R² across the reward settings and groups we tested on eight held-out RL games. A separate eight RL games and 96 benchmark games formed the early-stopping splits.</p></figure>
+<p>We kept the wider three-layer, eight-head critic from a five-pass run. Its mean held-out <var>R</var><sup>2</sup> was 0.131. Under the original rewards it explained 20.8% of the variance in round outcome and 5.9% in fighting returns.</p>
+<p>We also tried learning values as new games arrived. A fresh critic trained for 1,600 steps on one game reached a fighting-return <var>R</var><sup>2</sup> of 0.97 on that game and −0.20 on twelve others. In a separate 27-game stream, the frozen pretrained critic scored 0.23 on fighting returns across the twelve evaluation games. Fine-tuning it for ten steps per new game at a learning rate of 0.000003 gave 0.22. We kept the pretrained critic frozen for the two main policy runs. <a href="https://www.frisson-labs.com/syte#rl-experiments">Value network in the training study</a>.</p>
+<h3 class="syte-fit-subhead">From expected return to advantage</h3>
+<p>For a plan made at tick <var>t</var><sub>i</sub>, we read its group value <var>V</var><sub>i,g</sub> at <var>t</var><sub>i</sub> + 8. Its rewards start at <var>t</var><sub>i</sub> + 9. Let <var>d</var><sub>i</sub> be the number of ticks until the next plan, and <var>R</var><sub>i,g</sub> the group’s discounted reward over those ticks, stopping just before the next plan’s first new action. We used its per-tick discount <var>γ</var><sub>g</sub> to combine this reward with the next value estimate.</p>
+<div class="syte-fit-equation" role="group" aria-label="Temporal difference and generalized advantage for one reward group"><math display="block"><mrow><msub><mi>δ</mi><mrow><mi>i</mi><mo>,</mo><mi>g</mi></mrow></msub><mo>=</mo><msub><mi>R</mi><mrow><mi>i</mi><mo>,</mo><mi>g</mi></mrow></msub><mo>+</mo><msup><msub><mi>γ</mi><mrow><mi>g</mi></mrow></msub><mrow><msub><mi>d</mi><mrow><mi>i</mi></mrow></msub></mrow></msup><msub><mi>V</mi><mrow><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow><mo>,</mo><mi>g</mi></mrow></msub><mo>−</mo><msub><mi>V</mi><mrow><mi>i</mi><mo>,</mo><mi>g</mi></mrow></msub></mrow></math><math display="block"><mrow><msub><mi>A</mi><mrow><mi>i</mi><mo>,</mo><mi>g</mi></mrow></msub><mo>=</mo><msub><mi>δ</mi><mrow><mi>i</mi><mo>,</mo><mi>g</mi></mrow></msub><mo>+</mo><msup><mrow><mo>(</mo><msub><mi>γ</mi><mrow><mi>g</mi></mrow></msub><mi>λ</mi><mo>)</mo></mrow><mrow><msub><mi>d</mi><mrow><mi>i</mi></mrow></msub></mrow></msup><msub><mi>A</mi><mrow><mrow><mi>i</mi><mo>+</mo><mn>1</mn></mrow><mo>,</mo><mi>g</mi></mrow></msub></mrow></math></div>
+<p>The temporal-difference error <var>δ</var><sub>i,g</sub> measures how much that interval improved or worsened the outlook. Generalized advantage estimation carries later errors backward, with <var>λ</var> = 0.99 per tick. For the final plan while the player was alive, the advantage was the remaining discounted return minus its value. We summed the four group advantages with equal weights, then centered and divided that sum by its population standard deviation over the eligible plans in the update. This gave the <var>A</var><sub>i</sub> used by PPO. <a href="https://huggingface.co/frisson-labs/Syte-80M#training">Released training settings</a>.</p>
 <h2 id="reward-design">Reward design and policy regularization</h2>
-<p>Consider the first time a player sees an opponent. We rewarded the alignment of the crosshair at that instant. For a head-angle error of <var>θ</var> degrees, the bonus was <code>0.125 − 0.005 × clamp(θ − 5, 0, 25)</code>. An error of 5° earned 0.125 points, an error of 15° earned 0.075, and by 30° the bonus was zero. If the player then dealt its first damage to that opponent after <var>τ</var> seconds, we added <code>0.20 × max(0, 1 − τ / 2)</code>. A first hit one second after the sighting earned 0.10 points from this term.</p>
-<p>A kill earned 1 point, with an extra 0.25 for a headshot kill. A player’s own death cost 0.5. Completing a plant earned 0.8 and a defuse earned 1.5. Every player got the team’s round result, +1 for a win or −1 for a loss. We tried tripling the points for starting and completing plants and defuses. That branch recorded 0.0154 plants per player-round over 50 games, against 0.0157 for the control over 47 games. A player who rarely carried the bomb to a site had few opportunities to collect the larger reward. <a href="https://huggingface.co/frisson-labs/Syte-80M#training">Reward coefficients</a> and <a href="https://www.frisson-labs.com/syte#rl-experiments">reward experiments</a>.</p>
-<p>We also controlled how far the policy could move in one update. Both main branches adjusted the learning rate using measured KL divergence. Moving KL added a penalty for changing the action distributions across all eight proposed offsets, including the six that a fresher plan might replace. Its reference was the policy that collected that game. No KL used the learning-rate adjustment alone. The released learner weighted the forward and reverse KL terms at 0.03 each. A separate penalty of weight 0.10 compared the five auxiliary outputs with the frozen starting policy. We used KL for buys, drops, and pings, and squared error for enemy beliefs and bomb objectives.</p>
-<p>Experimental started from Moving KL. We raised the cost of standing against a wall to 0.05 points per second and shortened its credit horizon from 30 to four seconds. The branch also used four times the original per-update KL target, bringing it to 0.0012. With five learned players against five Elite bots, Experimental won 68% of rounds over 51 training games, Moving KL won 62% over 48, and No KL won 49% over 45. The weights were still changing during those games. We froze the Experimental policy after 275 updates, before later experiments on bomb-carrier progress and dropped-bomb radar. <a href="https://www.frisson-labs.com/syte#rl-experiments">Branch comparisons</a> and <a href="https://huggingface.co/frisson-labs/Syte-80M#results">checkpoint selection</a>.</p>
+<p>At the first sight of an opponent, we scored the angle <var>θ</var> between the player’s crosshair and the opponent’s head, in degrees. The bonus was <code>0.125 − 0.005 × clamp(θ − 5, 0, 25)</code>. An error of 5° earned 0.125 points, 15° earned 0.075, and 30° earned zero. If the player first damaged that opponent <var>τ</var> seconds later, we added <code>0.20 × max(0, 1 − τ / 2)</code>. The first hit after one second earned 0.10 points from that term.</p>
+<p>A kill earned 1 point, with 0.25 extra for a headshot kill. Each player’s own death cost 0.5. Completing a plant earned 0.8 and a defuse earned 1.5. The round result paid every player +1 for a win or −1 for a loss. We tried tripling the points for starting and completing plants and defuses. That branch averaged 0.0154 plants per player-round over 50 games, compared with 0.0157 over 47 games for the control. The carrier rarely reached a site where it could collect the larger reward. <a href="https://huggingface.co/frisson-labs/Syte-80M#training">Reward coefficients</a> and <a href="https://www.frisson-labs.com/syte#rl-experiments">reward experiments</a>.</p>
+<h3 class="syte-fit-subhead">How far to change the policy</h3>
+<p>Both main branches measured KL divergence to adjust the learning rate. No KL used that adjustment alone. Moving KL also penalized changes to what the policy might have drawn at <em>all eight</em> proposed offsets. A plan that supplies two actions still contributes eight terms in each KL direction. At each offset we compared the distributions along the same sequence of recorded inputs. Let <var>D</var><sub>i,j</sub>(<var>p</var>, <var>q</var>) be the sum of KL divergences from <var>p</var> to <var>q</var> over the four categorical choices and the seven Bernoulli buttons. The reference <var>b</var> is the policy version that collected that plan.</p>
+<div class="syte-fit-equation" role="group" aria-label="Moving KL penalty and total per-plan loss"><math display="block"><mrow><msub><mi>K</mi><mrow><mi>i</mi></mrow></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>0</mn></mrow><mn>7</mn></munderover><mo>[</mo><mrow><msub><mi>D</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>(</mo><mi>θ</mi><mo>,</mo><mi>b</mi><mo>)</mo></mrow><mo>+</mo><mrow><msub><mi>D</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>(</mo><mi>b</mi><mo>,</mo><mi>θ</mi><mo>)</mo></mrow><mo>]</mo></mrow></math><math display="block"><mrow><msub><mi>L</mi><mrow><mi>i</mi></mrow></msub><mo>=</mo><mo>−</mo><msub><mi>J</mi><mrow><mi>i</mi></mrow></msub><mo>+</mo><mn>0.03</mn><msub><mi>K</mi><mrow><mi>i</mi></mrow></msub><mo>+</mo><mn>0.10</mn><msub><mi>S</mi><mrow><mi>i</mi></mrow></msub></mrow></math></div>
+<p>The loss for the released policy weighted each direction of KL by 0.03. The last term, <var>S</var><sub>i</sub>, compared five auxiliary outputs with the frozen starting policy. It summed KL from the frozen to the updated distribution for buying, dropping, and pinging, and mean squared errors for enemy beliefs and bomb objectives.</p>
+<p>Experimental forked from Moving KL. We charged 0.05 points per second for stalling against a wall and shortened its credit horizon from 30 to four seconds. We also raised the per-update KL target fourfold to 0.0012. With five learned players against five Elite bots, Experimental won 68% of rounds over 51 training games. Moving KL won 62% over 48 games and No KL won 49% over 45. We collected those results during training and froze Experimental after 275 updates, before testing rewards for bomb-carrier progress and adding dropped-bomb radar. <a href="https://www.frisson-labs.com/syte#rl-experiments">Branch comparisons</a> and <a href="https://huggingface.co/frisson-labs/Syte-80M#results">checkpoint selection</a>.</p>
+
+<h3 class="syte-fit-subhead" id="grenades">What the reward changed in play</h3>
+<p>We tested the imitation policy and Moving KL in the same lineup, each alongside four Elite teammates. The team’s round win rate rose from 40.8% to 57.3%. The learned player got more kills and threw fewer grenades.</p>
+<figure class="syte-trade" aria-labelledby="syte-trade-title">
+  <h3 id="syte-trade-title">Kills and grenade throws</h3>
+  <p class="syte-trade-unit">Mean per round for the learned player</p>
+  <div class="syte-trade-panels">
+    <div>
+      <h4>Enemy kills</h4>
+      <dl>
+        <div class="syte-trade-row" style="--bar-width: 15.5%">
+          <dt>Imitation</dt><dd>0.31</dd>
+        </div>
+        <div class="syte-trade-row syte-trade-rl" style="--bar-width: 59.5%">
+          <dt>Moving KL</dt><dd>1.19</dd>
+        </div>
+      </dl>
+      <div class="syte-trade-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span></div>
+    </div>
+    <div>
+      <h4>Grenade throws</h4>
+      <dl>
+        <div class="syte-trade-row" style="--bar-width: 88%">
+          <dt>Imitation</dt><dd>1.76</dd>
+        </div>
+        <div class="syte-trade-row syte-trade-rl" style="--bar-width: 7%">
+          <dt>Moving KL</dt><dd>0.14</dd>
+        </div>
+      </dl>
+      <div class="syte-trade-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span></div>
+    </div>
+  </div>
+  <figcaption>Each checkpoint played 48 games across six maps. One Syte played alongside four Elite bots against five Elite opponents.</figcaption>
+</figure>
+<p>Moving KL still carried an average of 3.16 grenades at the start of a round. Rifle hits earned immediate rewards, and few grenade throws in our training games earned one. Purchases happened mostly during freeze time, which we excluded from RL. The policy had changed how it played with the equipment it bought. That led us to test the frozen policy with both learned purchases and a shared buying rule.</p>
 
 <h2 id="benchmarks">Evaluating the frozen policy</h2>
-<p>We ran two kinds of matches. With one learned player and four Elite teammates, we could measure what that player contributed. With five copies of the policy, the team had to win the rounds itself. We scored twelve rounds per game, balancing attack and defense for each matchup on each map. Across the benchmark that gave us 260 games and 3,120 rounds.</p>
-<p>In the single-player comparison, Syte and MimiCS v10 both read structured game state. We gave them the same freeze-time buying rule and compared them on the five maps both supported. Syte dealt 173.2 damage to opponents per round, more than twice the 75.9 averaged by its four Elite teammates.</p>
+<p>We scored 3,120 rounds across 260 games. We scored twelve rounds per game, keeping teams on the same side throughout. Every matchup had equal numbers of games on attack and defense on each map. In the first test we replaced one member of a five-bot team with a learned player. In the second we fielded an entire team of learned players.</p>
+<p>Syte and MimiCS v10 both read structured game state. We compared them on the five maps both supported, using the same buying rule during freeze time. Syte dealt more than twice as much damage per round as the average of its four Elite teammates, 173.2 to 75.9.</p>
 <figure class="syte-data"><figcaption>One learned player alongside four Elite bots</figcaption>
 <div class="table-scroll" role="region" tabindex="0" aria-label="One-player benchmark on five shared maps"><table>
 <thead><tr><th scope="col">Learned player</th><th scope="col">Team round wins</th><th scope="col">Damage per round</th><th scope="col">Team damage share</th></tr></thead>
 <tbody><tr><th scope="row">Syte-80M</th><td>59.8%</td><td>173.2</td><td>36.3%</td></tr><tr><th scope="row">MimiCS v10</th><td>44.6%</td><td>81.9</td><td>19.5%</td></tr></tbody></table></div>
 <p class="data-note">Forty games per model against five Elite bots on Ancient, Anubis, Dust2, Inferno, and Mirage. Damage and damage share count hits on opponents.</p></figure>
-<p>We also tested four policies that play from rendered frames. Pearce &amp; Zhu, Open-P2P, GameDojo-4B, and GameScaling-9B-S3 each played twelve games with four Elite teammates across six maps. All four teams won some rounds. The learned players recorded zero enemy kills in those games. These matches measured transfer from CS:GO deathmatch or multigame training to competitive CS2.</p>
-<p>Against five Elites, five Sytes won 203 of 288 rounds with learned purchases and 218 of 288 with shared buys. Against five MimiCS players with shared buys on both sides, Syte won 187 of 240. MimiCS players were kicked for friendly fire in eight games. In the twelve games without a kick, Syte won 112 of 144 rounds. The five Sytes shared one GPU throughout. Against the Elites with shared buys, the median of the player runs’ 99th-percentile planning times was 21.53 ms. <a href="https://www.frisson-labs.com/syte#elite-benchmark">Full benchmark and per-map results</a>.</p>
-
+<p>We also tested four policies that play from pixels. Pearce &amp; Zhu trained on CS:GO deathmatch. Open-P2P, GameDojo-4B, and GameScaling-9B-S3 trained on multiple games. Each played twelve competitive CS2 games across six maps with four Elite teammates. Their Elite teammates won some rounds. The learned players recorded zero enemy kills across the 48 games.</p>
+<h3 class="syte-fit-subhead" id="rounds">Five copies of Syte</h3>
+<p>Five Sytes won 203 of 288 rounds (70.5%) against five Elite bots when they chose their own equipment. With shared buys, they won 218 of 288 (75.7%). All five ran on one GPU. We measured the 99th-percentile planning time for each player run. The median of those measurements was 21.53 ms against Elite with shared buys.</p>
+<p>Against five MimiCS players, both sides used shared buys. Syte won 187 of 240 rounds (77.9%) across five maps. The server kicked MimiCS players for friendly fire in eight games. Across the twelve games that finished without kicks, Syte won 112 of 144 rounds (77.8%). <a href="https://www.frisson-labs.com/syte#competitive-scorecard">Match scorecards</a> and <a href="https://www.frisson-labs.com/syte#elite-benchmark">per-map results</a>.</p>
 <h2 id="match-notes">Playing against Syte</h2>
-        <p class="opening">I played against Syte on Dust2. I had four of Valve’s Elite bots on my side. Across the map were five copies of the policy I’d trained at Frisson Labs. <a href="#dust2-footage">We lost 9–3.</a></p>
-        <p>All five opponents ran on one GPU. Each received structured game state from its own player’s perspective and chose its own keyboard and mouse inputs. To train Syte from professional replays, we first had to recover what one player could see and which actions that player had chosen.</p>
-
-        <h2 id="replays">Who drew the rifle?</h2>
-        <p>In an early Dust2 drill, our 100M policy held the button to plant the bomb for 200 ticks, then drew its rifle and cancelled the plant. On its next attempt, the policy finished planting and the game drew the rifle automatically. Our replay parser had labeled both events as weapon switches. A model that predicts the automatic switch a few ticks early can cancel its own plant.</p>
-        <p>In 40 professional Dust2 recordings, the game itself triggered 7.6% of the events we labeled as weapon switches. Blocking switches during a plant improved completion in the drill. Across 120 full games, the rule would have intervened only seven times, so we left it off.</p>
-        <p>A replay also records opponents behind walls. To reconstruct one player’s view, we traced sightlines from their eyes to each opponent’s head and chest, checking for walls and smoke. An opponent in a teammate’s sight for 24 consecutive ticks appeared as a coarse position on radar. An unseen player’s footsteps gave Syte a rough direction and distance. The player’s identity stayed hidden.</p>
-        <h2 id="scaling">How large a policy?</h2>
-        <p>We trained on 2,178 professional matches across ten maps. Given one player’s view and recent controls, the task was to predict their next quarter-second of play. We ran 71 experiments across 12 model sizes, from 5M to 300M parameters. To compare sizes at equal compute, we counted the work per replay window, since overlapping predictions share a Transformer pass.</p>
-        <p>At a budget of 5 × 10<sup>17</sup> FLOPs, the fitted curve put the lowest held-out action loss near 64M parameters. Doubling the budget moved the minimum to 143M. Doubling it again moved it to 280M. In a separate timing test, we asked an untrained 300M model for a fresh plan every 12.5 milliseconds on one G4 GPU. Even after warmup, it missed all 960 deadlines. We chose 80M, 100M, and 160M for the three training budgets. <a href="https://www.frisson-labs.com/syte#scaling-laws-and-pre-training">Scaling curves and timing results</a>.</p>
-        <p>We distilled an older 280M teacher into all three policies using its action probabilities and the professionals’ recorded controls. With <a href="/articles/faynt/">Faynt</a>, emphasizing the winners’ replays had helped in one-on-one Melee. We tried the same idea here. All three students predicted winning players’ actions better on held-out events when they had trained on both teams. We took the 80M student into live matches.</p>
-
-        <h2 id="timing">Nine ticks to react</h2>
-        <p>At 64 ticks per second, a new input is due every 15.625 milliseconds. Syte uses a ten-layer Transformer to read 251 ticks of player history, just under four seconds. A two-layer decoder plans 16 ticks of movement, button presses, mouse turns, and weapon switches. It takes the actions already in the server’s queue as the start of its plan and predicts the rest.</p>
-        <p>We chose the queue length in an earlier experiment with a recurrent decoder on a T4 GPU. With four ticks committed, the GPU had 62.5 ms to decode the remaining twelve. The median decode took 72 ms, and the server discarded late plans. Keeping eight ticks in the queue gave the same decoder enough time to deliver the next plan.</p>
-        <figure class="syte-queue" aria-labelledby="queue-heading">
-          <figcaption id="queue-heading">When can Syte change its next action?</figcaption>
-          <p class="queue-intro">An opponent appears at tick <var>t</var>. Syte plays with eight ticks already committed. Compare that with the four-tick trial.</p>
-          <fieldset class="queue-controls">
-            <legend class="queue-sr">Choose how many actions are already committed</legend>
-            <input class="queue-radio" type="radio" name="syte-prefix" id="queue-p8" aria-describedby="queue-summary-p8" checked>
-            <label class="queue-choice" for="queue-p8"><b>8</b> queued ticks</label>
-            <input class="queue-radio" type="radio" name="syte-prefix" id="queue-p4" aria-describedby="queue-summary-p4">
-            <label class="queue-choice" for="queue-p4"><b>4</b> queued ticks</label>
-            <div class="queue-plot" aria-hidden="true">
-              <p class="queue-axis">Ticks after observation <var>t</var></p>
-              <ol class="queue-ticks">
-                <li>1</li><li>2</li><li>3</li><li>4</li>
-                <li>5</li><li>6</li><li>7</li><li>8</li>
-                <li>9</li><li>10</li><li>11</li><li>12</li>
-                <li>13</li><li>14</li><li>15</li><li>16</li>
-              </ol>
-              <div class="queue-key">
-                <span><i class="queue-solid"></i>Committed</span>
-                <span><i class="queue-first"></i>First new action</span>
-                <span><i class="queue-later"></i>Later predictions</span>
-              </div>
-            </div>
-            <div class="queue-results" aria-live="polite">
-              <div class="queue-state queue-state-p8" id="queue-summary-p8">
-                <dl class="queue-metrics">
-                  <div><dt>First possible change</dt><dd><var>t</var> + 9 <small>141 ms</small></dd></div>
-                  <div><dt>On-time actions on T4</dt><dd>99.8%</dd></div>
-                </dl>
-                <p>The plan keeps ticks 1 through 8 and predicts ticks 9 through 16. Syte requests a new plan every two ticks, so later predictions can change before they play.</p>
-              </div>
-              <div class="queue-state queue-state-p4" id="queue-summary-p4">
-                <dl class="queue-metrics">
-                  <div><dt>First possible change</dt><dd><var>t</var> + 5 <small>78 ms</small></dd></div>
-                  <div><dt>On-time actions on T4</dt><dd>1.5%</dd></div>
-                </dl>
-                <p>The plan keeps ticks 1 through 4 and predicts ticks 5 through 16. The server can replace later predictions when it gets a fresh plan.</p>
-              </div>
-            </div>
-          </fieldset>
-          <p class="queue-method">Coverage counts eligible server ticks with an on-time model action. Both trials used the same weights and seed at 64 Hz.</p>
-        </figure>
-
-        <p>The queue also determined which plan earned a reward during reinforcement learning. Suppose Syte sees an opponent and lands a shot three ticks later. The server had already queued that shot before the opponent appeared. To assign credit, we traced each input the server executed back to the plan that produced it. If the server played two actions before replacing the plan, only those two contributed to its policy gradient.</p>
-
-        <h2 id="grenades">The grenades Syte kept buying</h2>
-        <p>We ran 143 reinforcement learning experiments from the same distilled checkpoint. In one branch, Moving KL, we penalized changes in action probabilities relative to the policy that had played the latest game. We evaluated one learned player alongside four Elite teammates. The team won 40.8% of its rounds with the imitation policy and 57.3% with Moving KL. The new policy got more kills and had almost stopped throwing grenades.</p>
-        <figure class="syte-trade" aria-labelledby="syte-trade-title">
-          <h3 id="syte-trade-title">Kills and grenade throws</h3>
-          <p class="syte-trade-unit">Mean per round for the learned player</p>
-          <div class="syte-trade-panels">
-            <div>
-              <h4>Enemy kills</h4>
-              <dl>
-                <div class="syte-trade-row" style="--bar-width: 15.5%">
-                  <dt>Imitation</dt><dd>0.31</dd>
-                </div>
-                <div class="syte-trade-row syte-trade-rl" style="--bar-width: 59.5%">
-                  <dt>Moving KL</dt><dd>1.19</dd>
-                </div>
-              </dl>
-              <div class="syte-trade-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span></div>
-            </div>
-            <div>
-              <h4>Grenade throws</h4>
-              <dl>
-                <div class="syte-trade-row" style="--bar-width: 88%">
-                  <dt>Imitation</dt><dd>1.76</dd>
-                </div>
-                <div class="syte-trade-row syte-trade-rl" style="--bar-width: 7%">
-                  <dt>Moving KL</dt><dd>0.14</dd>
-                </div>
-              </dl>
-              <div class="syte-trade-scale" aria-hidden="true"><span>0</span><span>1</span><span>2</span></div>
-            </div>
-          </div>
-          <figcaption>Each checkpoint played 48 games across six maps. One Syte played alongside four Elite bots against five Elite opponents.</figcaption>
-        </figure>
-
-        <p>A rifle hit earned an immediate reward. A flashbang could help a teammate several actions later, and few throws led to a reward in our training games. The odd part was that the Moving KL player still carried 3.16 grenades at the start of a round on average. We had skipped the buying phase during reinforcement learning, so its buying decisions still reflected what professionals carried.</p>
-
-        <h2 id="rounds">How the rounds ended</h2>
-        <p>To choose the release checkpoint, we fielded five copies of each policy against Valve’s strongest built-in bots. During training, the Experimental branch won 68% of rounds against Elite and Moving KL won 62%. We froze the Experimental weights and tested them across six maps, with equal numbers of rounds on attack and defense. Syte won 70.5% when it chose its own purchases. When a script bought equipment for Syte before each round, it won 218 of 288 (75.7%).</p>
-        <p>Against MimiCS v10, another policy that plays from structured game state, both teams used the same buying rule. Syte won 187 of 240 rounds across five maps. The server kicked MimiCS players for friendly fire in eight games. In the twelve games without kicks, Syte won 112 of 144 rounds (77.8%). <a href="https://www.frisson-labs.com/syte#competitive-scorecard">Match scorecards</a>.</p>
-        <figure class="syte-film" id="dust2-footage">
-          <a class="film-cover" href="https://www.frisson-labs.com/syte#human-highlights" data-clip="https://www.frisson-labs.com/static/frisson/syte/media/human-highlights.mp4">
-            <img src="media/dust2.jpg" alt="A Syte player crosses the A site on Dust2, seen from my side of the match." fetchpriority="low" width="1920" height="1080">
-            <span class="film-play">Watch the Dust2 highlights</span>
-          </a>
-          <figcaption><span>Highlights from my Dust2 match, with live commentary.</span><a href="https://www.frisson-labs.com/syte#human-highlights" hidden>Watch at Frisson Labs</a></figcaption>
-        </figure>
-        <p>Of Syte’s 218 wins against Elite with scripted buys, 203 came by eliminating the other team. That left a question the win rate couldn’t answer. When the other team did plant the bomb, could Syte get back in time? In the earlier games with one Moving KL player, opponents planted 160 times while that player was still alive. It got within 100 game units of the bomb 17 times, started three defuses, and finished one.</p>
-        <p>In the next run I want to start some training rounds just after an enemy plant, with Syte on defense. I’d then return to full matches and count how often a defender who survives the plant goes on to defuse the bomb.</p>
+<p>I played against the released policy on Dust2 with four Elite bots on my side. Five copies of Syte won 9–3.</p>
+<figure class="syte-film" id="dust2-footage">
+  <a class="film-cover" href="https://www.frisson-labs.com/syte#human-highlights" data-clip="https://www.frisson-labs.com/static/frisson/syte/media/human-highlights.mp4">
+    <img src="media/dust2.jpg" alt="A Syte player crosses the A site on Dust2, seen from my side of the match." fetchpriority="low" width="1920" height="1080">
+    <span class="film-play">Watch the Dust2 highlights</span>
+  </a>
+  <figcaption><span>Highlights from my Dust2 match, with live commentary.</span><a href="https://www.frisson-labs.com/syte#human-highlights" hidden>Watch at Frisson Labs</a></figcaption>
+</figure>
+<p>Of Syte’s 218 wins against Elite with shared buys, 203 came by eliminating the other team. Defusing was a different problem. In the earlier one-player evaluation, opponents planted the bomb 160 times while the Moving KL player was still alive. It came within 100 game units of the bomb 17 times, started three defuses, and finished one.</p>
+<p>In the next run I want to start some training rounds just after an enemy plant, with Syte on defense. I’d then return to full matches and measure the fraction of plants a surviving defender goes on to defuse.</p>
         <footer class="syte-end">
           <p>The <a href="https://huggingface.co/collections/frisson-labs/syte">released checkpoints</a> include the 80M policy that played these matches and the 100M and 160M distilled models. Rohit Swamy, Charles Niu, and Nikita Kuzmin advised this work at Frisson Labs.</p>
           <p class="photo-credit">Cover photograph of Aït Benhaddou by <a href="https://commons.wikimedia.org/wiki/File:20151122_Morocco_2714_A%C3%AFt_Ben_Haddou_sRGB_(24401181861).jpg">Dan Lundberg</a>, cropped and color graded. <a href="https://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA 2.0</a>.</p>
