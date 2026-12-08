@@ -1,6 +1,5 @@
 .syte-fit-card {
   --sf-accent: var(--accent);
-  --sf-shade: #9a8868;
   margin: 1.8rem 0;
   padding: clamp(.8rem, 2.5vw, 1.45rem);
   color: var(--ink);
@@ -10,8 +9,15 @@
   font-family: var(--sans);
 }
 
+.syte-fit-slices {
+  --sf-curve-gold: #b08a00;
+  --sf-curve-muted: #a08b3b;
+}
 @media screen {
-  [data-theme="dark"] .syte-fit-card { --sf-shade: #79694f; }
+  [data-theme="dark"] .syte-fit-slices {
+    --sf-curve-gold: #f1cc4b;
+    --sf-curve-muted: #b39a41;
+  }
 }
 
 .syte-fit-card h3 {
@@ -188,12 +194,12 @@
 .syte-fit-card #syte-fit-c6:checked ~ :is(.sf-plot, .sf-outputs) .sf-c6,
 .syte-fit-card #syte-fit-c7:checked ~ :is(.sf-plot, .sf-outputs) .sf-c7 {
   --sf-selected: block;
-  --sf-line-color: var(--sf-accent);
-  --sf-line-width: 2.5;
+  --sf-line-color: var(--sf-curve-gold);
+  --sf-line-width: 3.2;
 }
-.syte-fit-card .sf-curve { stroke: var(--sf-line-color, var(--sf-shade)); stroke-width: var(--sf-line-width, 1.1); }
-.syte-fit-card .sf-marker { display: var(--sf-selected, none); fill: var(--sf-accent); stroke: var(--paper); stroke-width: 1.1; }
-.syte-fit-card .sf-edge { fill: var(--paper); stroke: var(--sf-accent); stroke-width: 2; }
+.syte-fit-card .sf-curve { stroke: var(--sf-line-color, var(--sf-curve-muted)); stroke-width: var(--sf-line-width, 1.25); }
+.syte-fit-card .sf-marker { display: var(--sf-selected, none); fill: var(--sf-curve-gold); stroke: var(--paper); stroke-width: 1.1; }
+.syte-fit-card .sf-edge { fill: var(--paper); stroke: var(--sf-curve-gold); stroke-width: 2; }
 .syte-fit-card .sf-readout { display: var(--sf-selected, none); }
 
 @media print {

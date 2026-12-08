@@ -407,9 +407,184 @@ action = policy.decoder.head.sample(states[:, <span class="py-num">0</span>, -<s
 <p>At the first sight of an opponent, we scored the angle <var>θ</var> between the player’s crosshair and the opponent’s head, in degrees. The bonus was <code>0.125 − 0.005 × clamp(θ − 5, 0, 25)</code>. An error of 5° earned 0.125 points, 15° earned 0.075, and 30° earned zero. If the player first damaged that opponent <var>τ</var> seconds later, we added <code>0.20 × max(0, 1 − τ / 2)</code>. The first hit after one second earned 0.10 points from that term.</p>
 <p>A kill earned 1 point, with 0.25 extra for a headshot kill. Each player’s own death cost 0.5. Completing a plant earned 0.8 and a defuse earned 1.5. The round result paid every player +1 for a win or −1 for a loss. We tried tripling the points for starting and completing plants and defuses. That branch averaged 0.0154 plants per player-round over 50 games, compared with 0.0157 over 47 games for the control. The carrier rarely reached a site where it could collect the larger reward. <a href="https://huggingface.co/frisson-labs/Syte-80M#training">Reward coefficients</a> and <a href="https://www.frisson-labs.com/syte#rl-experiments">reward experiments</a>.</p>
 <h3 class="syte-fit-subhead">How far to change the policy</h3>
-<p>Both main branches measured KL divergence to adjust the learning rate. No KL used that adjustment alone. Moving KL also penalized changes to what the policy might have drawn at <em>all eight</em> proposed offsets. A plan that supplies two actions still contributes eight terms in each KL direction. At each offset we compared the distributions along the same sequence of recorded inputs. Let <var>D</var><sub>i,j</sub>(<var>p</var>, <var>q</var>) be the sum of KL divergences from <var>p</var> to <var>q</var> over the four categorical choices and the seven Bernoulli buttons. The reference <var>b</var> is the policy version that collected that plan.</p>
+<p>Both branches adjusted the learning rate using the measured KL divergence. Moving KL also added a penalty to the loss at all eight proposed offsets. We called the branch with the learning-rate adjustment alone No KL. At each offset we compared the distributions along the same sequence of recorded inputs. Let <var>D</var><sub>i,j</sub>(<var>p</var>, <var>q</var>) be the sum of KL divergences from <var>p</var> to <var>q</var> over the four categorical choices and the seven Bernoulli buttons. The reference <var>b</var> is the policy version that collected that plan.</p>
 <div class="syte-fit-equation" role="group" aria-label="Moving KL penalty and total per-plan loss"><math display="block"><mrow><msub><mi>K</mi><mrow><mi>i</mi></mrow></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>0</mn></mrow><mn>7</mn></munderover><mo>[</mo><mrow><msub><mi>D</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>(</mo><mi>θ</mi><mo>,</mo><mi>b</mi><mo>)</mo></mrow><mo>+</mo><mrow><msub><mi>D</mi><mrow><mi>i</mi><mo>,</mo><mi>j</mi></mrow></msub><mo>(</mo><mi>b</mi><mo>,</mo><mi>θ</mi><mo>)</mo></mrow><mo>]</mo></mrow></math><math display="block"><mrow><msub><mi>L</mi><mrow><mi>i</mi></mrow></msub><mo>=</mo><mo>−</mo><msub><mi>J</mi><mrow><mi>i</mi></mrow></msub><mo>+</mo><mn>0.03</mn><msub><mi>K</mi><mrow><mi>i</mi></mrow></msub><mo>+</mo><mn>0.10</mn><msub><mi>S</mi><mrow><mi>i</mi></mrow></msub></mrow></math></div>
 <p>The loss for the released policy weighted each direction of KL by 0.03. The last term, <var>S</var><sub>i</sub>, compared five auxiliary outputs with the frozen starting policy. It summed KL from the frozen to the updated distribution for buying, dropping, and pinging, and mean squared errors for enemy beliefs and bomb objectives.</p>
+<h3 class="syte-fit-subhead" id="moving-kl">When Moving KL pulled ahead</h3>
+<p>Early in training, five No KL players won 24.1% of rounds against the bots, compared with 18.3% for Moving KL. Around update 65, both teams were winning about 36%. Moving KL then won 54.4% of rounds over updates 94–113, against 41.4% for No KL over updates 99–118.</p>
+<figure class="syte-kl-crossover" aria-labelledby="kc-heading" aria-describedby="kc-summary kc-caption">
+<h3 id="kc-heading">Round wins during reinforcement learning</h3>
+<p class="kc-sub">Five copies of each policy against five game bots</p>
+<p id="kc-summary" class="kc-sr">No KL led in the early windows. Both branches won about 36% of rounds near update 65. Moving KL won 54.4% in updates 94 to 113, while No KL won 41.4% in updates 99 to 118.</p>
+<ul class="kc-legend" aria-label="Training branches">
+<li><svg viewBox="0 0 30 13" aria-hidden="true" class="kc-moving"><path class="kc-line" d="M0 6.5H30"/><circle class="kc-mark" cx="15" cy="6.5" r="3.25"/></svg>Moving KL</li>
+<li><svg viewBox="0 0 30 13" aria-hidden="true" class="kc-no"><path class="kc-line" d="M0 6.5H30"/><rect class="kc-mark" x="12" y="3.5" width="6" height="6"/></svg>No KL</li></ul>
+<svg class="kc-plot kc-wide" viewBox="0 0 650 279" aria-hidden="true" focusable="false">
+<path class="kc-grid" d="M38 247.00H604"/><text class="kc-tick" x="32" y="251.00" text-anchor="end">0%</text>
+<path class="kc-grid" d="M38 180.71H604"/><text class="kc-tick" x="32" y="184.71" text-anchor="end">20%</text>
+<path class="kc-grid" d="M38 114.43H604"/><text class="kc-tick" x="32" y="118.43" text-anchor="end">40%</text>
+<path class="kc-grid" d="M38 48.14H604"/><text class="kc-tick" x="32" y="52.14" text-anchor="end">60%</text>
+<path class="kc-tickmark" d="M38.00 247v4"/><text class="kc-tick" x="38.00" y="265" text-anchor="middle">0</text>
+<path class="kc-tickmark" d="M118.86 247v4"/><text class="kc-tick" x="118.86" y="265" text-anchor="middle">20</text>
+<path class="kc-tickmark" d="M199.71 247v4"/><text class="kc-tick" x="199.71" y="265" text-anchor="middle">40</text>
+<path class="kc-tickmark" d="M280.57 247v4"/><text class="kc-tick" x="280.57" y="265" text-anchor="middle">60</text>
+<path class="kc-tickmark" d="M361.43 247v4"/><text class="kc-tick" x="361.43" y="265" text-anchor="middle">80</text>
+<path class="kc-tickmark" d="M442.29 247v4"/><text class="kc-tick" x="442.29" y="265" text-anchor="middle">100</text>
+<path class="kc-tickmark" d="M523.14 247v4"/><text class="kc-tick" x="523.14" y="265" text-anchor="middle">120</text>
+<path class="kc-tickmark" d="M604.00 247v4"/><text class="kc-tick" x="604.00" y="265" text-anchor="middle">140</text>
+<g class="kc-no">
+<polyline class="kc-line" points="74.39,177.73 153.22,167.13 234.08,142.60 314.94,128.68 395.79,110.78 476.65,109.79"/>
+<g><title>No KL, updates 0 to 18, midpoint 9. Round wins 20.9% ± 3.0 percentage points, 24 games.</title>
+<path class="kc-uncertainty" d="M38.00 177.73H110.77 M74.39 187.67V167.79 M70.89 187.67h7 M70.89 167.79h7"/>
+<rect class="kc-mark" x="70.99" y="174.33" width="6.8" height="6.8"/>
+</g>
+<g><title>No KL, updates 19 to 38, midpoint 28.5. Round wins 24.1% ± 3.4 percentage points, 25 games.</title>
+<path class="kc-uncertainty" d="M114.81 167.13H191.63 M153.22 178.39V155.86 M149.72 178.39h7 M149.72 155.86h7"/>
+<rect class="kc-mark" x="149.82" y="163.73" width="6.8" height="6.8"/>
+</g>
+<g><title>No KL, updates 39 to 58, midpoint 48.5. Round wins 31.5% ± 4.0 percentage points, 23 games.</title>
+<path class="kc-uncertainty" d="M195.67 142.60H272.49 M234.08 155.86V129.34 M230.58 155.86h7 M230.58 129.34h7"/>
+<rect class="kc-mark" x="230.68" y="139.20" width="6.8" height="6.8"/>
+</g>
+<g><title>No KL, updates 59 to 78, midpoint 68.5. Round wins 35.7% ± 2.0 percentage points, 52 games.</title>
+<path class="kc-uncertainty" d="M276.53 128.68H353.34 M314.94 135.31V122.05 M311.44 135.31h7 M311.44 122.05h7"/>
+<rect class="kc-mark" x="311.54" y="125.28" width="6.8" height="6.8"/>
+</g>
+<g><title>No KL, updates 79 to 98, midpoint 88.5. Round wins 41.1% ± 2.1 percentage points, 105 games.</title>
+<path class="kc-uncertainty" d="M357.39 110.78H434.20 M395.79 117.74V103.82 M392.29 117.74h7 M392.29 103.82h7"/>
+<rect class="kc-mark" x="392.39" y="107.38" width="6.8" height="6.8"/>
+</g>
+<g><title>No KL, updates 99 to 118, midpoint 108.5. Round wins 41.4% ± 2.1 percentage points, 76 games.</title>
+<path class="kc-uncertainty" d="M438.24 109.79H515.06 M476.65 116.75V102.83 M473.15 116.75h7 M473.15 102.83h7"/>
+<rect class="kc-mark" x="473.25" y="106.39" width="6.8" height="6.8"/>
+</g>
+<text class="kc-last" x="519.06" y="113.79">41.4%</text></g>
+<g class="kc-moving">
+<polyline class="kc-line" points="64.28,193.31 133.01,186.35 213.86,147.24 294.72,128.02 375.58,99.85 456.44,66.70 537.29,42.84"/>
+<g><title>Moving KL, updates 0 to 13, midpoint 6.5. Round wins 16.2% ± 2.6 percentage points, 20 games.</title>
+<path class="kc-uncertainty" d="M38.00 193.31H90.56 M64.28 201.93V184.69 M60.78 201.93h7 M60.78 184.69h7"/>
+<circle class="kc-mark" cx="64.28" cy="193.31" r="4"/>
+</g>
+<g><title>Moving KL, updates 14 to 33, midpoint 23.5. Round wins 18.3% ± 2.0 percentage points, 33 games.</title>
+<path class="kc-uncertainty" d="M94.60 186.35H171.41 M133.01 192.98V179.72 M129.51 192.98h7 M129.51 179.72h7"/>
+<circle class="kc-mark" cx="133.01" cy="186.35" r="4"/>
+</g>
+<g><title>Moving KL, updates 34 to 53, midpoint 43.5. Round wins 30.1% ± 2.6 percentage points, 42 games.</title>
+<path class="kc-uncertainty" d="M175.46 147.24H252.27 M213.86 155.86V138.62 M210.36 155.86h7 M210.36 138.62h7"/>
+<circle class="kc-mark" cx="213.86" cy="147.24" r="4"/>
+</g>
+<g><title>Moving KL, updates 54 to 73, midpoint 63.5. Round wins 35.9% ± 4.1 percentage points, 30 games.</title>
+<path class="kc-uncertainty" d="M256.31 128.02H333.13 M294.72 141.61V114.43 M291.22 141.61h7 M291.22 114.43h7"/>
+<circle class="kc-mark" cx="294.72" cy="128.02" r="4"/>
+</g>
+<g><title>Moving KL, updates 74 to 93, midpoint 83.5. Round wins 44.4% ± 5.2 percentage points, 21 games.</title>
+<path class="kc-uncertainty" d="M337.17 99.85H413.99 M375.58 117.08V82.61 M372.08 117.08h7 M372.08 82.61h7"/>
+<circle class="kc-mark" cx="375.58" cy="99.85" r="4"/>
+</g>
+<g><title>Moving KL, updates 94 to 113, midpoint 103.5. Round wins 54.4% ± 4.2 percentage points, 24 games.</title>
+<path class="kc-uncertainty" d="M418.03 66.70H494.84 M456.44 80.62V52.78 M452.94 80.62h7 M452.94 52.78h7"/>
+<circle class="kc-mark" cx="456.44" cy="66.70" r="4"/>
+</g>
+<g><title>Moving KL, updates 114 to 133, midpoint 123.5. Round wins 61.6% ± 3.0 percentage points, 24 games.</title>
+<path class="kc-uncertainty" d="M498.89 42.84H575.70 M537.29 52.78V32.90 M533.79 52.78h7 M533.79 32.90h7"/>
+<circle class="kc-mark" cx="537.29" cy="42.84" r="4"/>
+</g>
+<text class="kc-last" x="579.70" y="46.84">61.6%</text></g>
+</svg>
+<svg class="kc-plot kc-narrow" viewBox="0 0 340 238" aria-hidden="true" focusable="false">
+<path class="kc-grid" d="M34 207.00H312"/><text class="kc-tick" x="28" y="211.00" text-anchor="end">0%</text>
+<path class="kc-grid" d="M34 151.57H312"/><text class="kc-tick" x="28" y="155.57" text-anchor="end">20%</text>
+<path class="kc-grid" d="M34 96.14H312"/><text class="kc-tick" x="28" y="100.14" text-anchor="end">40%</text>
+<path class="kc-grid" d="M34 40.71H312"/><text class="kc-tick" x="28" y="44.71" text-anchor="end">60%</text>
+<path class="kc-tickmark" d="M34.00 207v4"/><text class="kc-tick" x="34.00" y="225" text-anchor="middle">0</text>
+<path class="kc-tickmark" d="M73.71 207v4"/><text class="kc-tick" x="73.71" y="225" text-anchor="middle">20</text>
+<path class="kc-tickmark" d="M113.43 207v4"/><text class="kc-tick" x="113.43" y="225" text-anchor="middle">40</text>
+<path class="kc-tickmark" d="M153.14 207v4"/><text class="kc-tick" x="153.14" y="225" text-anchor="middle">60</text>
+<path class="kc-tickmark" d="M192.86 207v4"/><text class="kc-tick" x="192.86" y="225" text-anchor="middle">80</text>
+<path class="kc-tickmark" d="M232.57 207v4"/><text class="kc-tick" x="232.57" y="225" text-anchor="middle">100</text>
+<path class="kc-tickmark" d="M272.29 207v4"/><text class="kc-tick" x="272.29" y="225" text-anchor="middle">120</text>
+<path class="kc-tickmark" d="M312.00 207v4"/><text class="kc-tick" x="312.00" y="225" text-anchor="middle">140</text>
+<g class="kc-no">
+<polyline class="kc-line" points="51.87,149.08 90.59,140.21 130.31,119.70 170.02,108.06 209.74,93.09 249.45,92.26"/>
+<g><title>No KL, updates 0 to 18, midpoint 9. Round wins 20.9% ± 3.0 percentage points, 24 games.</title>
+<path class="kc-uncertainty" d="M34.00 149.08H69.74 M51.87 157.39V140.76 M49.17 157.39h5.4 M49.17 140.76h5.4"/>
+<rect class="kc-mark" x="48.87" y="146.08" width="6" height="6"/>
+</g>
+<g><title>No KL, updates 19 to 38, midpoint 28.5. Round wins 24.1% ± 3.4 percentage points, 25 games.</title>
+<path class="kc-uncertainty" d="M71.73 140.21H109.46 M90.59 149.63V130.79 M87.89 149.63h5.4 M87.89 130.79h5.4"/>
+<rect class="kc-mark" x="87.59" y="137.21" width="6" height="6"/>
+</g>
+<g><title>No KL, updates 39 to 58, midpoint 48.5. Round wins 31.5% ± 4.0 percentage points, 23 games.</title>
+<path class="kc-uncertainty" d="M111.44 119.70H149.17 M130.31 130.79V108.61 M127.61 130.79h5.4 M127.61 108.61h5.4"/>
+<rect class="kc-mark" x="127.31" y="116.70" width="6" height="6"/>
+</g>
+<g><title>No KL, updates 59 to 78, midpoint 68.5. Round wins 35.7% ± 2.0 percentage points, 52 games.</title>
+<path class="kc-uncertainty" d="M151.16 108.06H188.89 M170.02 113.60V102.52 M167.32 113.60h5.4 M167.32 102.52h5.4"/>
+<rect class="kc-mark" x="167.02" y="105.06" width="6" height="6"/>
+</g>
+<g><title>No KL, updates 79 to 98, midpoint 88.5. Round wins 41.1% ± 2.1 percentage points, 105 games.</title>
+<path class="kc-uncertainty" d="M190.87 93.09H228.60 M209.74 98.91V87.27 M207.04 98.91h5.4 M207.04 87.27h5.4"/>
+<rect class="kc-mark" x="206.74" y="90.09" width="6" height="6"/>
+</g>
+<g><title>No KL, updates 99 to 118, midpoint 108.5. Round wins 41.4% ± 2.1 percentage points, 76 games.</title>
+<path class="kc-uncertainty" d="M230.59 92.26H268.31 M249.45 98.08V86.44 M246.75 98.08h5.4 M246.75 86.44h5.4"/>
+<rect class="kc-mark" x="246.45" y="89.26" width="6" height="6"/>
+</g>
+<text class="kc-last" x="272.31" y="96.26">41.4%</text></g>
+<g class="kc-moving">
+<polyline class="kc-line" points="46.91,162.10 80.66,156.28 120.38,123.58 160.09,107.51 199.81,83.95 239.52,56.23 279.24,36.28"/>
+<g><title>Moving KL, updates 0 to 13, midpoint 6.5. Round wins 16.2% ± 2.6 percentage points, 20 games.</title>
+<path class="kc-uncertainty" d="M34.00 162.10H59.81 M46.91 169.31V154.90 M44.21 169.31h5.4 M44.21 154.90h5.4"/>
+<circle class="kc-mark" cx="46.91" cy="162.10" r="3.4"/>
+</g>
+<g><title>Moving KL, updates 14 to 33, midpoint 23.5. Round wins 18.3% ± 2.0 percentage points, 33 games.</title>
+<path class="kc-uncertainty" d="M61.80 156.28H99.53 M80.66 161.83V150.74 M77.96 161.83h5.4 M77.96 150.74h5.4"/>
+<circle class="kc-mark" cx="80.66" cy="156.28" r="3.4"/>
+</g>
+<g><title>Moving KL, updates 34 to 53, midpoint 43.5. Round wins 30.1% ± 2.6 percentage points, 42 games.</title>
+<path class="kc-uncertainty" d="M101.51 123.58H139.24 M120.38 130.79V116.37 M117.68 130.79h5.4 M117.68 116.37h5.4"/>
+<circle class="kc-mark" cx="120.38" cy="123.58" r="3.4"/>
+</g>
+<g><title>Moving KL, updates 54 to 73, midpoint 63.5. Round wins 35.9% ± 4.1 percentage points, 30 games.</title>
+<path class="kc-uncertainty" d="M141.23 107.51H178.96 M160.09 118.87V96.14 M157.39 118.87h5.4 M157.39 96.14h5.4"/>
+<circle class="kc-mark" cx="160.09" cy="107.51" r="3.4"/>
+</g>
+<g><title>Moving KL, updates 74 to 93, midpoint 83.5. Round wins 44.4% ± 5.2 percentage points, 21 games.</title>
+<path class="kc-uncertainty" d="M180.94 83.95H218.67 M199.81 98.36V69.54 M197.11 98.36h5.4 M197.11 69.54h5.4"/>
+<circle class="kc-mark" cx="199.81" cy="83.95" r="3.4"/>
+</g>
+<g><title>Moving KL, updates 94 to 113, midpoint 103.5. Round wins 54.4% ± 4.2 percentage points, 24 games.</title>
+<path class="kc-uncertainty" d="M220.66 56.23H258.39 M239.52 67.87V44.59 M236.82 67.87h5.4 M236.82 44.59h5.4"/>
+<circle class="kc-mark" cx="239.52" cy="56.23" r="3.4"/>
+</g>
+<g><title>Moving KL, updates 114 to 133, midpoint 123.5. Round wins 61.6% ± 3.0 percentage points, 24 games.</title>
+<path class="kc-uncertainty" d="M260.37 36.28H298.10 M279.24 44.59V27.97 M276.54 44.59h5.4 M276.54 27.97h5.4"/>
+<circle class="kc-mark" cx="279.24" cy="36.28" r="3.4"/>
+</g>
+<text class="kc-last" x="302.10" y="40.28">61.6%</text></g>
+</svg>
+<p class="kc-x">Learner updates since the imitation checkpoint</p>
+<figcaption id="kc-caption">Points mark the midpoint of each training window. Horizontal bars span its learner updates. Vertical bars show ±1 standard error across games.</figcaption>
+<details><summary>Training windows and game counts</summary><div class="kc-scroll" role="region" tabindex="0" aria-label="Training window measurements"><table><caption class="kc-sr">Training window, midpoint, win rate, standard error and number of games for each branch.</caption><thead><tr><th scope="col">Policy</th><th scope="col">Updates</th><th scope="col">Midpoint</th><th scope="col">Wins</th><th scope="col"><abbr title="Standard error in percentage points">SE (pp)</abbr></th><th scope="col">Games</th></tr></thead><tbody>
+<tr><th scope="row">Moving KL</th><td>0–13</td><td>6.5</td><td>16.2%</td><td>2.6</td><td>20</td></tr>
+<tr><th scope="row">Moving KL</th><td>14–33</td><td>23.5</td><td>18.3%</td><td>2.0</td><td>33</td></tr>
+<tr><th scope="row">Moving KL</th><td>34–53</td><td>43.5</td><td>30.1%</td><td>2.6</td><td>42</td></tr>
+<tr><th scope="row">Moving KL</th><td>54–73</td><td>63.5</td><td>35.9%</td><td>4.1</td><td>30</td></tr>
+<tr><th scope="row">Moving KL</th><td>74–93</td><td>83.5</td><td>44.4%</td><td>5.2</td><td>21</td></tr>
+<tr><th scope="row">Moving KL</th><td>94–113</td><td>103.5</td><td>54.4%</td><td>4.2</td><td>24</td></tr>
+<tr><th scope="row">Moving KL</th><td>114–133</td><td>123.5</td><td>61.6%</td><td>3.0</td><td>24</td></tr>
+<tr><th scope="row">No KL</th><td>0–18</td><td>9</td><td>20.9%</td><td>3.0</td><td>24</td></tr>
+<tr><th scope="row">No KL</th><td>19–38</td><td>28.5</td><td>24.1%</td><td>3.4</td><td>25</td></tr>
+<tr><th scope="row">No KL</th><td>39–58</td><td>48.5</td><td>31.5%</td><td>4.0</td><td>23</td></tr>
+<tr><th scope="row">No KL</th><td>59–78</td><td>68.5</td><td>35.7%</td><td>2.0</td><td>52</td></tr>
+<tr><th scope="row">No KL</th><td>79–98</td><td>88.5</td><td>41.1%</td><td>2.1</td><td>105</td></tr>
+<tr><th scope="row">No KL</th><td>99–118</td><td>108.5</td><td>41.4%</td><td>2.1</td><td>76</td></tr>
+</tbody></table></div></details>
+</figure>
+<p>The distinction matters when the server plays only two actions from a plan. PPO scores those two actions, and its gradient updates decoder weights shared by all eight. The KL penalty also puts a cost on changes to the distributions at the six unused offsets. As new policies collect games, the reference moves with them. This lets the decoder retain changes learned in earlier updates.</p>
+<p>The later gap showed up in the shooting as well. Across those same two windows near update 105, Moving KL hit 23.0% of its shots and No KL hit 14.6%. Moving KL players also died less often, 0.36 times per player-round compared with 0.50.</p>
+<p>These curves track learner updates against bots of varying difficulty. Both branches began with at least 50 player-rounds per update. Moving KL raised its minimum to 60 at update 77, one twelve-round game with five learned players. No KL raised its minimum to 240 at update 105, four such games. By the later windows, a learner update represented different amounts of play on the two branches. <a href="https://www.frisson-labs.com/syte#moving-kl">Training results by update window</a>.</p>
+
 <p>Experimental forked from Moving KL. We charged 0.05 points per second for stalling against a wall and shortened its credit horizon from 30 to four seconds. We also raised the per-update KL target fourfold to 0.0012. With five learned players against five Elite bots, Experimental won 68% of rounds over 51 training games. Moving KL won 62% over 48 games and No KL won 49% over 45. We collected those results during training and froze Experimental after 275 updates, before testing rewards for bomb-carrier progress and adding dropped-bomb radar. <a href="https://www.frisson-labs.com/syte#rl-experiments">Branch comparisons</a> and <a href="https://huggingface.co/frisson-labs/Syte-80M#results">checkpoint selection</a>.</p>
 
 <h3 class="syte-fit-subhead" id="grenades">What the reward changed in play</h3>
